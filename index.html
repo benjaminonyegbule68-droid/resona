@@ -1,1696 +1,1527 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-
-<title>AURUM — Hear Beyond Limits</title>
-<meta name="description" content="Discover premium headphones designed for extraordinary sound and everyday comfort.">
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-
-<style>
-
-:root {
-  --bg:#faf9f6;
-  --white:#ffffff;
-  --soft:#f1efe9;
-  --ink:#171715;
-  --muted:#85827a;
-  --gold:#b69a62;
-  --gold-light:#e4d5b4;
-  --line:#e9e6df;
-  --font:"Manrope",sans-serif;
-  --serif:"Playfair Display",serif;
-}
-
-* {
-  box-sizing:border-box;
-  margin:0;
-  padding:0;
-}
-
-html {
-  scroll-behavior:smooth;
-  scroll-padding-top:85px;
-}
-
-body {
-  background:var(--bg);
-  color:var(--ink);
-  font-family:var(--font);
-  overflow-x:hidden;
-}
-
-button {
-  font:inherit;
-  cursor:pointer;
-  border:0;
-  background:none;
-  color:inherit;
-}
-
-a {
-  color:inherit;
-  text-decoration:none;
-}
-
-img {
-  display:block;
-  max-width:100%;
-}
-
-/* NAVIGATION */
-
-#nav {
-  position:fixed;
-  top:0;
-  left:0;
-  width:100%;
-  height:82px;
-  z-index:100;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:0 7%;
-  background:rgba(250,249,246,.91);
-  backdrop-filter:blur(18px);
-  border-bottom:1px solid rgba(0,0,0,.045);
-}
-
-.logo {
-  font-size:1.45rem;
-  font-weight:800;
-  letter-spacing:5px;
-}
-
-.logo span {
-  color:var(--gold);
-}
-
-.nav-links {
-  display:flex;
-  gap:38px;
-  font-size:.72rem;
-  color:var(--muted);
-  letter-spacing:1.5px;
-}
-
-.nav-links a {
-  transition:.3s;
-}
-
-.nav-links a:hover {
-  color:var(--gold);
-}
-
-.nav-right {
-  display:flex;
-  align-items:center;
-  gap:20px;
-}
-
-.cart {
-  font-size:1.2rem;
-  position:relative;
-}
-
-.cart-count {
-  position:absolute;
-  top:-9px;
-  right:-10px;
-  width:18px;
-  height:18px;
-  display:grid;
-  place-items:center;
-  background:var(--gold);
-  color:white;
-  font-size:10px;
-  border-radius:50%;
-}
-
-/* GENERAL */
-
-.eyebrow {
-  color:var(--gold);
-  font-size:.68rem;
-  letter-spacing:4px;
-  text-transform:uppercase;
-  font-weight:700;
-  margin-bottom:22px;
-}
-
-.btn {
-  padding:16px 25px;
-  font-size:.67rem;
-  letter-spacing:1.5px;
-  text-transform:uppercase;
-  font-weight:700;
-  transition:.3s;
-}
-
-.btn-primary {
-  background:var(--ink);
-  color:white;
-}
-
-.btn-primary:hover {
-  background:var(--gold);
-  transform:translateY(-3px);
-}
-
-.btn-secondary {
-  border:1px solid var(--line);
-  background:white;
-}
-
-.btn-secondary:hover {
-  border-color:var(--gold);
-  color:var(--gold);
-}
-
-/* =================================
-   PAGE ONE — HERO
-================================= */
-
-#home {
-  min-height:100svh;
-  width:100%;
-  position:relative;
-  display:flex;
-  align-items:center;
-  background:var(--bg);
-  padding:115px 7% 85px;
-  overflow:hidden;
-}
-
-.hero-content {
-  width:100%;
-  max-width:1400px;
-  margin:auto;
-  display:grid;
-  grid-template-columns:1fr 1.2fr;
-  align-items:center;
-  gap:45px;
-}
-
-.hero-text {
-  position:relative;
-  z-index:3;
-}
-
-.hero h1 {
-  font-size:clamp(4rem,8vw,8rem);
-  line-height:.91;
-  letter-spacing:-7px;
-  font-weight:800;
-}
-
-.hero h1 span {
-  color:var(--gold);
-}
-
-.hero-description {
-  color:var(--muted);
-  max-width:390px;
-  line-height:1.9;
-  margin:30px 0;
-  font-size:.9rem;
-}
-
-.hero-buttons {
-  display:flex;
-  gap:13px;
-  flex-wrap:wrap;
-}
-
-.hero-visual {
-  position:relative;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  min-width:0;
-  perspective:1200px;
-}
-
-.hero-circle {
-  position:absolute;
-  width:90%;
-  aspect-ratio:1;
-  border-radius:50%;
-  background:linear-gradient(135deg,#f3f0e9,#e9e3d7);
-}
-
-.hero-product {
-  position:relative;
-  z-index:2;
-  width:100%;
-  max-width:680px;
-  max-height:70vh;
-  object-fit:contain;
-  filter:drop-shadow(0 30px 30px rgba(0,0,0,.13));
-  animation:heroFloat 6s ease-in-out infinite;
-}
-
-@keyframes heroFloat {
-  0%,100% {
-    transform:translateY(0) rotateY(-6deg);
-  }
-
-  50% {
-    transform:translateY(-17px) rotateY(6deg);
-  }
-}
-
-.hero-bottom {
-  position:absolute;
-  bottom:28px;
-  left:7%;
-  right:7%;
-  display:flex;
-  justify-content:space-between;
-  color:var(--muted);
-  font-size:.62rem;
-  letter-spacing:2px;
-}
-
-/* =================================
-   PAGE TWO — PRODUCT SHOWROOM
-================================= */
-
-#collection {
-  min-height:100svh;
-  position:relative;
-  padding:125px 0 80px;
-  background:#f1efe9;
-  overflow:hidden;
-}
-
-.collection-heading {
-  text-align:center;
-  padding:0 20px;
-  position:relative;
-  z-index:5;
-}
-
-.collection-heading .eyebrow {
-  margin-bottom:14px;
-}
-
-.collection-heading h2 {
-  font-size:clamp(2.7rem,5vw,5rem);
-  letter-spacing:-3px;
-  line-height:1;
-}
-
-.collection-heading h2 span {
-  color:var(--gold);
-}
-
-.collection-heading p {
-  max-width:430px;
-  margin:16px auto 0;
-  color:var(--muted);
-  font-size:.85rem;
-  line-height:1.8;
-}
-
-/* CIRCULAR SHOWROOM */
-
-.carousel-container {
-  position:relative;
-  width:100%;
-  margin-top:20px;
-  overflow:hidden;
-  padding:20px 0 0;
-}
-
-.carousel-track {
-  display:flex;
-  align-items:center;
-  justify-content:flex-start;
-  gap:0;
-  width:max-content;
-  min-width:100%;
-  padding:35px calc(50vw - 155px) 25px;
-  overflow-x:auto;
-  overflow-y:hidden;
-  scrollbar-width:none;
-  scroll-snap-type:x mandatory;
-  scroll-behavior:smooth;
-  overscroll-behavior-x:contain;
-  -webkit-overflow-scrolling:touch;
-  touch-action:pan-x;
-}
-
-.carousel-track::-webkit-scrollbar {
-  display:none;
-}
-
-/* INDIVIDUAL PRODUCT */
-
-.carousel-item {
-  width:310px;
-  min-width:310px;
-  height:400px;
-  position:relative;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  scroll-snap-align:center;
-  transition:transform .65s cubic-bezier(.2,.7,.2,1), opacity .5s;
-  opacity:.53;
-  transform:scale(.76);
-  cursor:pointer;
-}
-
-.carousel-item.active {
-  opacity:1;
-  transform:scale(1.13);
-  z-index:5;
-}
-
-.carousel-item.near {
-  opacity:.8;
-  transform:scale(.9);
-}
-
-.product-circle {
-  position:absolute;
-  width:280px;
-  height:280px;
-  border-radius:50%;
-  background:linear-gradient(145deg,#fff,#e5e0d5);
-  box-shadow:
-    inset 0 0 40px rgba(255,255,255,.9),
-    0 25px 65px rgba(0,0,0,.045);
-  transition:.6s;
-}
-
-.carousel-item.active .product-circle {
-  background:linear-gradient(145deg,#fff,#e9e0ce);
-  box-shadow:
-    inset 0 0 45px rgba(255,255,255,.9),
-    0 35px 80px rgba(0,0,0,.09);
-}
-
-.carousel-image {
-  position:relative;
-  z-index:2;
-  width:100%;
-  height:290px;
-  object-fit:contain;
-  filter:drop-shadow(0 20px 17px rgba(0,0,0,.13));
-  transition:transform .65s;
-}
-
-.carousel-item.active .carousel-image {
-  transform:translateY(-8px);
-}
-
-.product-caption {
-  position:relative;
-  z-index:3;
-  margin-top:5px;
-  text-align:center;
-  opacity:0;
-  transform:translateY(12px);
-  transition:.5s;
-}
-
-.carousel-item.active .product-caption {
-  opacity:1;
-  transform:translateY(0);
-}
-
-.product-caption h3 {
-  font-size:1.1rem;
-  font-weight:800;
-  letter-spacing:1px;
-}
-
-.product-caption span {
-  display:block;
-  color:var(--gold);
-  font-size:.72rem;
-  font-weight:700;
-  margin-top:5px;
-}
-
-/* HANGER DECORATION */
-
-.hanger-line {
-  position:absolute;
-  left:50%;
-  top:48%;
-  width:110%;
-  height:1px;
-  transform:translate(-50%,-50%);
-  background:linear-gradient(
-    90deg,
-    transparent,
-    rgba(182,154,98,.2),
-    rgba(182,154,98,.5),
-    rgba(182,154,98,.2),
-    transparent
-  );
-  pointer-events:none;
-  z-index:0;
-}
-
-/* ACTIVE PRODUCT INFORMATION */
-
-.selected-product {
-  position:relative;
-  z-index:10;
-  max-width:650px;
-  margin:0 auto;
-  padding:0 25px;
-  text-align:center;
-}
-
-.selected-tag {
-  color:var(--gold);
-  font-size:.62rem;
-  letter-spacing:3px;
-  font-weight:700;
-  text-transform:uppercase;
-}
-
-.selected-product h2 {
-  font-size:clamp(2.1rem,4vw,3.4rem);
-  letter-spacing:-2px;
-  margin:12px 0;
-  font-weight:800;
-}
-
-.selected-description {
-  max-width:440px;
-  margin:0 auto;
-  color:var(--muted);
-  font-size:.82rem;
-  line-height:1.8;
-}
-
-.selected-price {
-  font-size:1.65rem;
-  font-weight:700;
-  margin:18px 0;
-}
-
-.selected-actions {
-  display:flex;
-  justify-content:center;
-  gap:12px;
-  flex-wrap:wrap;
-}
-
-/* CAROUSEL CONTROLS */
-
-.carousel-controls {
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  gap:20px;
-  margin-top:30px;
-}
-
-.carousel-arrow {
-  width:43px;
-  height:43px;
-  border:1px solid #dcd7cc;
-  border-radius:50%;
-  display:grid;
-  place-items:center;
-  font-size:1.1rem;
-  background:rgba(255,255,255,.65);
-  transition:.3s;
-}
-
-.carousel-arrow:hover {
-  background:var(--ink);
-  color:white;
-  border-color:var(--ink);
-}
-
-.carousel-position {
-  display:flex;
-  align-items:center;
-  gap:8px;
-}
-
-.position-dot {
-  width:6px;
-  height:6px;
-  border-radius:50%;
-  background:#d2cabb;
-  transition:.3s;
-  cursor:pointer;
-}
-
-.position-dot.active {
-  width:22px;
-  border-radius:10px;
-  background:var(--gold);
-}
-
-.carousel-hint {
-  text-align:center;
-  color:#99958b;
-  font-size:.6rem;
-  letter-spacing:2px;
-  margin-top:18px;
-}
-
-/* =================================
-   BRAND FOOTER
-================================= */
-
-.brand-footer {
-  background:#faf9f6;
-  padding:65px 7%;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:30px;
-  border-top:1px solid var(--line);
-}
-
-.footer-brand h3 {
-  font-size:1.2rem;
-  letter-spacing:5px;
-}
-
-.footer-brand p {
-  font-size:.72rem;
-  color:var(--muted);
-  margin-top:8px;
-}
-
-.footer-links {
-  display:flex;
-  gap:25px;
-  font-size:.7rem;
-  color:var(--muted);
-}
-
-/* =================================
-   PRODUCT MODAL
-================================= */
-
-#modal {
-  position:fixed;
-  inset:0;
-  z-index:200;
-  background:rgba(20,20,18,.48);
-  backdrop-filter:blur(12px);
-  display:none;
-  align-items:center;
-  justify-content:center;
-  padding:20px;
-}
-
-#modal.open {
-  display:flex;
-}
-
-.modal-box {
-  position:relative;
-  width:100%;
-  max-width:800px;
-  background:white;
-  padding:40px;
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:35px;
-  max-height:90vh;
-  overflow:auto;
-  box-shadow:0 30px 100px rgba(0,0,0,.15);
-}
-
-.modal-box img {
-  width:100%;
-  max-height:350px;
-  object-fit:contain;
-}
-
-.modal-close {
-  position:absolute;
-  top:12px;
-  right:20px;
-  font-size:2rem;
-  color:var(--gold);
-}
-
-.modal-content {
-  align-self:center;
-}
-
-.modal-content h2 {
-  font-size:2.3rem;
-  margin-bottom:15px;
-}
-
-.modal-content p {
-  color:var(--muted);
-  line-height:1.8;
-  margin-bottom:20px;
-}
-
-.modal-price {
-  font-size:1.6rem;
-  font-weight:700;
-  margin-bottom:20px;
-}
-
-/* =================================
-   RESPONSIVE DESIGN
-================================= */
-
-@media(max-width:750px) {
-
-  #nav {
-    height:68px;
-    padding:0 5%;
-  }
-
-  .logo {
-    font-size:1.15rem;
-    letter-spacing:4px;
-  }
-
-  .nav-links {
-    display:none;
-  }
-
-  #home {
-    min-height:100svh;
-    padding:85px 5% 65px;
-  }
-
-  .hero-content {
-    display:flex;
-    flex-direction:column-reverse;
-    justify-content:center;
-    text-align:center;
-    gap:0;
-  }
-
-  .hero-visual {
-    width:100%;
-    height:39vh;
-    min-height:230px;
-  }
-
-  .hero-product {
-    width:100%;
-    max-height:38vh;
-  }
-
-  .hero-circle {
-    width:85%;
-  }
-
-  .hero h1 {
-    font-size:clamp(3.4rem,13vw,5rem);
-    letter-spacing:-4px;
-  }
-
-  .eyebrow {
-    font-size:.57rem;
-    margin-bottom:12px;
-  }
-
-  .hero-description {
-    font-size:.78rem;
-    margin:15px auto 20px;
-  }
-
-  .hero-buttons {
-    justify-content:center;
-  }
-
-  .btn {
-    padding:14px 17px;
-    font-size:.59rem;
-  }
-
-  .hero-bottom {
-    left:5%;
-    right:5%;
-    bottom:18px;
-    font-size:.48rem;
-    letter-spacing:1px;
-  }
-
-  /* COLLECTION MOBILE */
-
-  #collection {
-    padding:95px 0 55px;
-    min-height:100svh;
-  }
-
-  .collection-heading h2 {
-    font-size:2.8rem;
-    letter-spacing:-2px;
-  }
-
-  .collection-heading p {
-    font-size:.75rem;
-    max-width:300px;
-  }
-
-  .carousel-container {
-    margin-top:15px;
-  }
-
-  .carousel-track {
-    padding:30px calc(50vw - 130px) 20px;
-  }
-
-  .carousel-item {
-    width:260px;
-    min-width:260px;
-    height:340px;
-    transform:scale(.74);
-  }
-
-  .carousel-item.active {
-    transform:scale(1.08);
-  }
-
-  .carousel-item.near {
-    transform:scale(.88);
-  }
-
-  .product-circle {
-    width:230px;
-    height:230px;
-  }
-
-  .carousel-image {
-    height:245px;
-  }
-
-  .product-caption h3 {
-    font-size:.95rem;
-  }
-
-  .selected-product {
-    padding:0 22px;
-  }
-
-  .selected-product h2 {
-    font-size:2.35rem;
-    margin:8px 0;
-  }
-
-  .selected-description {
-    font-size:.74rem;
-    max-width:310px;
-  }
-
-  .selected-price {
-    font-size:1.45rem;
-    margin:14px 0;
-  }
-
-  .carousel-controls {
-    margin-top:22px;
-    gap:17px;
-  }
-
-  .carousel-arrow {
-    width:38px;
-    height:38px;
-  }
-
-  .carousel-hint {
-    margin-top:14px;
-    font-size:.53rem;
-  }
-
-  .brand-footer {
-    flex-direction:column;
-    text-align:center;
-    padding:40px 20px;
-  }
-
-  .footer-links {
-    flex-wrap:wrap;
-    justify-content:center;
-  }
-
-  .modal-box {
-    grid-template-columns:1fr;
-    padding:25px;
-    text-align:center;
-    gap:15px;
-  }
-
-  .modal-box img {
-    max-height:200px;
-  }
-
-  .modal-content h2 {
-    font-size:1.9rem;
-  }
-
-}
-
-@media(max-height:700px) and (max-width:750px) {
-
-  #collection {
-    padding-top:85px;
-  }
-
-  .carousel-item {
-    height:290px;
-  }
-
-  .product-circle {
-    width:195px;
-    height:195px;
-  }
-
-  .carousel-image {
-    height:210px;
-  }
-
-  .carousel-controls {
-    margin-top:12px;
-  }
-
-}
-
-/* ACCESSIBILITY */
-
-@media(prefers-reduced-motion:reduce) {
-
-  *,
-  *::before,
-  *::after {
-    animation:none!important;
-    scroll-behavior:auto!important;
-    transition:none!important;
-  }
-
-}
-
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0912">
+
+  <title>Resona — Your World. Your Sound.</title>
+  <meta name="description" content="Discover music, explore artists, build your library and enjoy your sound with Resona.">
+
+  <style>
+    :root {
+      --bg: #0B0912;
+      --surface: #171124;
+      --surface-2: #211735;
+      --surface-3: #2B1D42;
+      --border: #332447;
+      --text: #F7F3FF;
+      --muted: #A99DBD;
+      --purple: #9565FF;
+      --purple-2: #B18AFF;
+      --danger: #C3A9E8;
+      --radius: 18px;
+      --sidebar-width: 230px;
+      --player-height: 82px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--purple);
+      outline-offset: 3px;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .app-layout {
+      min-height: 100vh;
+    }
+
+    /* SIDEBAR */
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--sidebar-width);
+      padding: 28px 18px;
+      background: #100C19;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 10px;
+      margin-bottom: 42px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 13px;
+      background: var(--purple);
+      color: #FFFFFF;
+      font-size: 21px;
+      font-weight: 900;
+    }
+
+    .brand-name {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -.8px;
+      color: var(--text);
+    }
+
+    .brand-name span {
+      color: var(--purple-2);
+    }
+
+    .nav-label {
+      color: #817493;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.7px;
+      text-transform: uppercase;
+      padding: 0 12px;
+      margin: 0 0 12px;
+    }
+
+    .nav-list {
+      display: grid;
+      gap: 7px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      width: 100%;
+      padding: 13px 14px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      text-align: left;
+      transition: background .2s ease, color .2s ease, border-color .2s ease;
+    }
+
+    .nav-link:hover {
+      background: var(--surface-2);
+      color: var(--purple-2);
+    }
+
+    .nav-link.is-active,
+    .nav-link.active {
+      color: #C7AEFF;
+      background: #2B1D45;
+      border-color: #63449A;
+    }
+
+    .nav-icon {
+      width: 20px;
+      text-align: center;
+      font-size: 17px;
+    }
+
+    .sidebar-bottom {
+      margin-top: auto;
+    }
+
+    .sidebar-note {
+      padding: 16px;
+      border-radius: 15px;
+      background: #211735;
+      border: 1px solid #493267;
+    }
+
+    .sidebar-note strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: var(--purple-2);
+    }
+
+    .sidebar-note p {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    /* MAIN */
+
+    .main-area {
+      margin-left: var(--sidebar-width);
+      min-height: 100vh;
+      padding: 30px 38px calc(var(--player-height) + 45px);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 34px;
+    }
+
+    .topbar-title {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .topbar-title strong {
+      display: block;
+      color: var(--text);
+      font-size: 20px;
+      margin-top: 4px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-button,
+    .secondary-button {
+      min-height: 40px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      padding: 9px 13px;
+      transition: .2s ease;
+    }
+
+    .icon-button:hover,
+    .secondary-button:hover {
+      border-color: var(--purple);
+      background: var(--surface-2);
+      color: var(--purple-2);
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1500px;
+      margin: 0 auto;
+    }
+
+    .page-heading {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 4vw, 36px);
+      letter-spacing: -1.2px;
+      color: var(--text);
+    }
+
+    .page-description {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+      margin: 0 0 28px;
+    }
+
+    /* HOME HERO */
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      min-height: 285px;
+      padding: 42px;
+      display: flex;
+      align-items: center;
+      border-radius: 25px;
+      border: 1px solid #63449A;
+      background: #211735;
+      margin-bottom: 38px;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 550px;
+    }
+
+    .eyebrow {
+      color: var(--purple-2);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .hero h1 {
+      color: #FFFFFF;
+      font-size: clamp(34px, 5vw, 57px);
+      line-height: 1.06;
+      letter-spacing: -2px;
+      margin: 14px 0;
+    }
+
+    .hero p {
+      color: #B9ACD0;
+      max-width: 430px;
+      font-size: 14px;
+      line-height: 1.7;
+      margin: 0 0 24px;
+    }
+
+    .primary-button {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 9px;
+      min-height: 44px;
+      padding: 12px 20px;
+      border: 0;
+      border-radius: 12px;
+      color: #FFFFFF;
+      background: var(--purple);
+      font-size: 13px;
+      font-weight: 800;
+      transition: .2s ease;
+    }
+
+    .primary-button:hover {
+      background: #A77DFF;
+      transform: translateY(-1px);
+    }
+
+    /* SECTIONS AND CARDS */
+
+    .content-section {
+      margin-bottom: 40px;
+    }
+
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 17px;
+    }
+
+    .section-heading h2 {
+      font-size: 19px;
+      letter-spacing: -.4px;
+      margin: 0;
+      color: var(--text);
+    }
+
+    .section-heading button {
+      color: var(--purple-2);
+      background: transparent;
+      border: 0;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .section-heading button:hover {
+      color: #D0B8FF;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      gap: 17px;
+    }
+
+    .track-grid,
+    .entity-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      gap: 17px;
+    }
+
+    .track-card,
+    .entity-card,
+    .resona-track-card {
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      transition: .2s ease;
+    }
+
+    .track-card:hover,
+    .entity-card:hover,
+    .resona-track-card:hover {
+      background: #211735;
+      border-color: #7954BB;
+      transform: translateY(-3px);
+    }
+
+    .track-card img,
+    .entity-card img,
+    .resona-track-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: 11px;
+      background: var(--surface-3);
+      margin-bottom: 12px;
+    }
+
+    .track-card h3,
+    .entity-card h3,
+    .resona-track-card h3 {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 13px;
+      margin: 0 0 5px;
+      color: var(--text);
+    }
+
+    .track-card p,
+    .entity-card p,
+    .resona-track-card p {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      color: var(--muted);
+      font-size: 11px;
+      margin: 0;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      padding: 28px 20px;
+      border: 1px dashed #57416F;
+      border-radius: 15px;
+      color: var(--muted);
+      background: #15101F;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    /* SEARCH */
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      max-width: 720px;
+      padding: 0 17px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      margin-bottom: 22px;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--purple);
+    }
+
+    .search-box span {
+      color: var(--purple-2);
+      font-size: 19px;
+    }
+
+    .search-box input {
+      width: 100%;
+      min-height: 52px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .search-box input::placeholder {
+      color: #817493;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 25px;
+    }
+
+    .filter-row select {
+      min-width: 130px;
+      padding: 11px 13px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .filter-row option {
+      background: #171124;
+      color: var(--text);
+    }
+
+    .status-text {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 10px 0 20px;
+    }
+
+    /* LIBRARY / SETTINGS */
+
+    .library-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 25px;
+    }
+
+    .danger-button {
+      color: var(--danger);
+      border-color: #49365E;
+    }
+
+    .danger-button:hover {
+      color: var(--purple-2);
+      border-color: var(--purple);
+    }
+
+    .settings-card {
+      padding: 20px;
+      margin-bottom: 15px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+
+    .settings-card h3 {
+      font-size: 15px;
+      margin: 0 0 8px;
+      color: var(--text);
+    }
+
+    .settings-card p {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+      margin: 0 0 15px;
+    }
+
+    /* MINI PLAYER */
+
+    .mini-player {
+      position: fixed;
+      z-index: 50;
+      left: calc(var(--sidebar-width) + 20px);
+      right: 20px;
+      bottom: 14px;
+      min-height: 72px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      border: 1px solid #493267;
+      border-radius: 17px;
+      background: #171124;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+    }
+
+    .mini-track {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .mini-track img {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: var(--surface-3);
+    }
+
+    .mini-track-info {
+      min-width: 0;
+    }
+
+    .mini-track-info strong,
+    .mini-track-info span {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .mini-track-info strong {
+      font-size: 12px;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+
+    .mini-track-info span {
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .player-controls button,
+    .mini-player button {
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 18px;
+      min-width: 32px;
+      min-height: 34px;
+    }
+
+    .player-controls button:hover,
+    .mini-player button:hover {
+      color: var(--purple-2);
+    }
+
+    .player-controls .play-button,
+    .mini-player .play-button {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      color: #FFFFFF;
+      background: var(--purple);
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .player-controls .play-button:hover,
+    .mini-player .play-button:hover {
+      background: #A77DFF;
+      color: #FFFFFF;
+    }
+
+    /* NOW PLAYING */
+
+    .now-playing {
+      position: fixed;
+      z-index: 100;
+      inset: 0;
+      padding: 25px;
+      display: grid;
+      place-items: center;
+      background: #0B0912;
+      overflow-y: auto;
+    }
+
+    .now-playing-inner {
+      width: 100%;
+      max-width: 850px;
+      margin: auto;
+    }
+
+    .now-playing-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 35px;
+    }
+
+    .now-playing-top span {
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .now-playing-content {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr);
+      align-items: center;
+      gap: 45px;
+    }
+
+    .now-playing-cover {
+      width: 100%;
+      max-width: 370px;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: 22px;
+      background: var(--surface-3);
+      box-shadow: 0 14px 38px rgba(0, 0, 0, .4);
+    }
+
+    .now-playing-info h2 {
+      color: var(--text);
+      font-size: clamp(25px, 4vw, 38px);
+      margin: 0 0 9px;
+      letter-spacing: -1px;
+    }
+
+    .now-playing-info > p {
+      color: var(--muted);
+      margin: 0 0 25px;
+      font-size: 14px;
+    }
+
+    .player-message {
+      min-height: 20px;
+      color: var(--purple-2);
+      font-size: 11px;
+      margin-bottom: 15px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 10px;
+      background: #382A4D;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--purple);
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 10px;
+      margin-top: 9px;
+    }
+
+    .now-playing-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 25px;
+    }
+
+    .now-playing-controls button {
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 21px;
+      min-width: 38px;
+      min-height: 40px;
+    }
+
+    .now-playing-controls button:hover {
+      color: var(--purple-2);
+    }
+
+    .now-playing-controls .play-button {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      color: #FFFFFF;
+      background: var(--purple);
+      font-size: 22px;
+    }
+
+    .now-playing-controls .play-button:hover {
+      color: #FFFFFF;
+      background: #A77DFF;
+    }
+
+    /* FOOTER */
+
+    .footer {
+      padding: 25px 0 0;
+      margin-top: 50px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    /* MOBILE */
+
+    .mobile-header {
+      display: none;
+    }
+
+    .mobile-nav {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      :root {
+        --sidebar-width: 190px;
+      }
+
+      .main-area {
+        padding-left: 25px;
+        padding-right: 25px;
+      }
+
+      .now-playing-content {
+        gap: 25px;
+      }
+    }
+
+    @media (max-width: 650px) {
+      :root {
+        --player-height: 70px;
+      }
+
+      .sidebar {
+        display: none;
+      }
+
+      .mobile-header {
+        position: sticky;
+        top: 0;
+        z-index: 35;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 13px 17px;
+        background: #100C19;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .mobile-header .brand {
+        margin: 0;
+        padding: 0;
+      }
+
+      .mobile-header .brand-mark {
+        width: 33px;
+        height: 33px;
+      }
+
+      .mobile-header .brand-name {
+        font-size: 20px;
+      }
+
+      .main-area {
+        margin: 0;
+        padding: 23px 16px calc(var(--player-height) + 75px);
+      }
+
+      .topbar {
+        margin-bottom: 24px;
+      }
+
+      .hero {
+        min-height: 270px;
+        padding: 27px 23px;
+        border-radius: 20px;
+      }
+
+      .hero h1 {
+        font-size: 39px;
+      }
+
+      .card-grid,
+      .track-grid,
+      .entity-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px;
+      }
+
+      .track-card,
+      .entity-card,
+      .resona-track-card {
+        padding: 9px;
+      }
+
+      .mini-player {
+        left: 8px;
+        right: 8px;
+        bottom: 65px;
+        min-height: 62px;
+        padding: 8px 10px;
+        gap: 8px;
+        border-radius: 14px;
+      }
+
+      .mini-track img {
+        width: 42px;
+        height: 42px;
+      }
+
+      .mini-track-info strong {
+        font-size: 11px;
+      }
+
+      .mini-track-info span {
+        font-size: 9px;
+      }
+
+      .mini-player .player-controls {
+        gap: 2px;
+      }
+
+      .mini-player .player-controls button {
+        min-width: 28px;
+        font-size: 15px;
+      }
+
+      .mini-player .play-button {
+        width: 36px;
+        height: 36px;
+      }
+
+      .mobile-nav {
+        position: fixed;
+        z-index: 40;
+        inset: auto 0 0;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        min-height: 59px;
+        padding: 5px 4px env(safe-area-inset-bottom);
+        background: #100C19;
+        border-top: 1px solid var(--border);
+      }
+
+      .mobile-nav .nav-link {
+        display: grid;
+        justify-items: center;
+        gap: 3px;
+        padding: 6px 8px;
+        font-size: 9px;
+        border: 0;
+        background: transparent;
+      }
+
+      .mobile-nav .nav-link.is-active,
+      .mobile-nav .nav-link.active {
+        color: #C7AEFF;
+        background: #2B1D45;
+      }
+
+      .mobile-nav .nav-icon {
+        font-size: 17px;
+      }
+
+      .now-playing {
+        padding: 18px;
+      }
+
+      .now-playing-top {
+        margin-bottom: 25px;
+      }
+
+      .now-playing-content {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        justify-items: center;
+      }
+
+      .now-playing-cover {
+        width: min(75vw, 310px);
+      }
+
+      .now-playing-info {
+        width: 100%;
+        max-width: 400px;
+        text-align: center;
+      }
+
+      .now-playing-info h2 {
+        font-size: 25px;
+      }
+
+      .now-playing-controls {
+        gap: 13px;
+      }
+
+      .footer {
+        margin-top: 35px;
+      }
+    }
+  </style>
 </head>
 
 <body>
 
-<!-- NAVIGATION -->
+  <div class="app-layout">
 
-<header id="nav">
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="sidebar">
+      <a href="#home" class="brand" data-navigate="home" aria-label="Resona home">
+        <span class="brand-mark">R</span>
+        <span class="brand-name">resona<span>.</span></span>
+      </a>
 
-  <a href="#home" class="logo">
-    AUR<span>U</span>M
-  </a>
+      <p class="nav-label">Discover</p>
 
-  <nav class="nav-links">
-    <a href="#home">HOME</a>
-    <a href="#collection">COLLECTION</a>
+      <nav class="nav-list" aria-label="Main navigation">
+        <a href="#home" class="nav-link is-active" data-navigate="home">
+          <span class="nav-icon">⌂</span> Home
+        </a>
+        <a href="#explore" class="nav-link" data-navigate="explore">
+          <span class="nav-icon">✧</span> Explore
+        </a>
+        <a href="#search" class="nav-link" data-navigate="search">
+          <span class="nav-icon">⌕</span> Search
+        </a>
+      </nav>
+
+      <p class="nav-label" style="margin-top:30px">Your music</p>
+
+      <nav class="nav-list" aria-label="Your music">
+        <a href="#library" class="nav-link" data-navigate="library">
+          <span class="nav-icon">▤</span> Library
+        </a>
+        <a href="#artists" class="nav-link" data-navigate="artists">
+          <span class="nav-icon">♟</span> Artists
+        </a>
+        <a href="#albums" class="nav-link" data-navigate="albums">
+          <span class="nav-icon">▣</span> Albums
+        </a>
+        <a href="#playlists" class="nav-link" data-navigate="playlists">
+          <span class="nav-icon">☷</span> Playlists
+        </a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <nav class="nav-list" style="margin-bottom:20px">
+          <a href="#settings" class="nav-link" data-navigate="settings">
+            <span class="nav-icon">⚙</span> Settings
+          </a>
+        </nav>
+
+        <div class="sidebar-note">
+          <strong>Your world. Your sound.</strong>
+          <p>Discover music from artists and cultures around the world.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MOBILE HEADER -->
+    <header class="mobile-header">
+      <a href="#home" class="brand" data-navigate="home">
+        <span class="brand-mark">R</span>
+        <span class="brand-name">resona<span>.</span></span>
+      </a>
+
+      <button class="icon-button" data-navigate="settings" aria-label="Settings">⚙</button>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-area">
+
+      <div class="topbar">
+        <div class="topbar-title">
+          Welcome to Resona
+          <strong>Music without borders.</strong>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="icon-button" data-navigate="search" aria-label="Search">⌕</button>
+        </div>
+      </div>
+
+      <!-- HOME -->
+      <section class="page" id="home-page" data-page="home">
+
+        <div class="hero">
+          <div class="hero-content">
+            <span class="eyebrow">A world of music</span>
+            <h1>Your world.<br>Your sound.</h1>
+            <p>
+              Discover new music, find artists, explore different cultures
+              and create a soundtrack that belongs to you.
+            </p>
+            <button class="primary-button" data-navigate="explore">
+              Explore music <span>→</span>
+            </button>
+          </div>
+        </div>
+
+        <section class="content-section">
+          <div class="section-heading">
+            <h2>Featured music</h2>
+            <button data-navigate="explore">Explore all →</button>
+          </div>
+          <div id="featured-tracks" class="track-grid">
+            <div class="empty-state">Featured music will appear here when available.</div>
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading">
+            <h2>Trending now</h2>
+            <button data-navigate="explore">Discover more →</button>
+          </div>
+          <div id="trending-tracks" class="track-grid">
+            <div class="empty-state">Trending tracks will appear here.</div>
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading">
+            <h2>Recently played</h2>
+            <button data-navigate="library">Your library →</button>
+          </div>
+          <div id="recently-played" class="track-grid">
+            <div class="empty-state">Your listening history will appear here.</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- EXPLORE -->
+      <section class="page" id="explore-page" data-page="explore" hidden>
+        <h1 class="page-heading">Explore</h1>
+        <p class="page-description">
+          Find something new. Discover music, artists and albums from around the world.
+        </p>
+
+        <label class="search-box">
+          <span>⌕</span>
+          <input
+            id="explore-search-input"
+            type="search"
+            placeholder="Search music, artists or albums..."
+            autocomplete="off"
+          >
+        </label>
+
+        <div id="explore-search-results" class="content-section"></div>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Discover tracks</h2></div>
+          <div id="explore-tracks" class="track-grid">
+            <div class="empty-state">Discover tracks will appear here.</div>
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Artists to discover</h2></div>
+          <div id="explore-artists" class="entity-grid">
+            <div class="empty-state">Artists will appear here.</div>
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Albums to discover</h2></div>
+          <div id="explore-albums" class="entity-grid">
+            <div class="empty-state">Albums will appear here.</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- SEARCH -->
+      <section class="page" id="search-page" data-page="search" hidden>
+        <h1 class="page-heading">Search</h1>
+        <p class="page-description">
+          Search for tracks, artists, albums and playlists.
+        </p>
+
+        <label class="search-box">
+          <span>⌕</span>
+          <input
+            id="search-input"
+            type="search"
+            placeholder="What do you want to listen to?"
+            autocomplete="off"
+          >
+        </label>
+
+        <div id="search-status" class="status-text" aria-live="polite">
+          Start typing to discover music.
+        </div>
+
+        <div id="search-filters" class="filter-row">
+          <select name="type" aria-label="Search type">
+            <option value="">All types</option>
+            <option value="track">Tracks</option>
+            <option value="artist">Artists</option>
+            <option value="album">Albums</option>
+            <option value="playlist">Playlists</option>
+          </select>
+
+          <select name="genre" aria-label="Genre">
+            <option value="">All genres</option>
+            <option value="pop">Pop</option>
+            <option value="hip-hop">Hip-hop</option>
+            <option value="afrobeats">Afrobeats</option>
+            <option value="rock">Rock</option>
+            <option value="rnb">R&B</option>
+            <option value="electronic">Electronic</option>
+            <option value="jazz">Jazz</option>
+            <option value="classical">Classical</option>
+          </select>
+
+          <select name="country" aria-label="Country">
+            <option value="">All countries</option>
+            <option value="Nigeria">Nigeria</option>
+            <option value="Ghana">Ghana</option>
+            <option value="South Africa">South Africa</option>
+            <option value="United States">United States</option>
+            <option value="United Kingdom">United Kingdom</option>
+          </select>
+
+          <select name="language" aria-label="Language">
+            <option value="">All languages</option>
+            <option value="English">English</option>
+            <option value="French">French</option>
+            <option value="Spanish">Spanish</option>
+            <option value="Portuguese">Portuguese</option>
+            <option value="Igbo">Igbo</option>
+            <option value="Yoruba">Yoruba</option>
+            <option value="Hausa">Hausa</option>
+          </select>
+        </div>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Tracks</h2></div>
+          <div id="search-results" class="track-grid">
+            <div class="empty-state">Search results will appear here.</div>
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Artists</h2></div>
+          <div id="search-artists" class="entity-grid"></div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Albums</h2></div>
+          <div id="search-albums" class="entity-grid"></div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Playlists</h2></div>
+          <div id="search-playlists" class="entity-grid"></div>
+        </section>
+      </section>
+
+      <!-- LIBRARY -->
+      <section class="page" id="library-page" data-page="library" hidden>
+        <h1 class="page-heading">Your library</h1>
+        <p class="page-description">
+          Your saved music and listening history in one place.
+        </p>
+
+        <div class="library-toolbar">
+          <button class="secondary-button" id="export-library-button">
+            Export library
+          </button>
+          <button class="secondary-button danger-button" data-resona-action="clear-liked">
+            Clear liked tracks
+          </button>
+          <button class="secondary-button danger-button" data-resona-action="clear-history">
+            Clear history
+          </button>
+        </div>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Liked tracks</h2></div>
+          <div id="liked-tracks" class="track-grid">
+            <div class="empty-state">Your liked tracks will appear here.</div>
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Saved tracks</h2></div>
+          <div id="saved-tracks" class="track-grid">
+            <div class="empty-state">Your saved tracks will appear here.</div>
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Listening history</h2></div>
+          <div id="listening-history" class="track-grid">
+            <div class="empty-state">Your listening history will appear here.</div>
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-heading"><h2>Your playlists</h2></div>
+          <div id="library-playlists" class="entity-grid">
+            <div class="empty-state">Your playlists will appear here.</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ARTISTS -->
+      <section class="page" id="artists-page" data-page="artists" hidden>
+        <h1 class="page-heading">Artists</h1>
+        <p class="page-description">
+          Discover musicians and creators from around the world.
+        </p>
+
+        <div id="artists-list" class="entity-grid">
+          <div class="empty-state">Artists will appear here when available.</div>
+        </div>
+      </section>
+
+      <!-- ALBUMS -->
+      <section class="page" id="albums-page" data-page="albums" hidden>
+        <h1 class="page-heading">Albums</h1>
+        <p class="page-description">
+          Explore albums and collections from different genres and cultures.
+        </p>
+
+        <div id="albums-list" class="entity-grid">
+          <div class="empty-state">Albums will appear here when available.</div>
+        </div>
+      </section>
+
+      <!-- PLAYLISTS -->
+      <section class="page" id="playlists-page" data-page="playlists" hidden>
+        <h1 class="page-heading">Playlists</h1>
+        <p class="page-description">
+          Find collections of music and organise your listening.
+        </p>
+
+        <div id="playlists-list" class="entity-grid">
+          <div class="empty-state">Playlists will appear here when available.</div>
+        </div>
+
+        <section class="content-section" style="margin-top:35px">
+          <div class="section-heading"><h2>Playlist tracks</h2></div>
+          <div id="playlist-tracks" class="track-grid">
+            <div class="empty-state">Select a playlist to view its tracks.</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="page" id="settings-page" data-page="settings" hidden>
+        <h1 class="page-heading">Settings</h1>
+        <p class="page-description">
+          Manage your Resona experience.
+        </p>
+
+        <div class="settings-card">
+          <h3>Application</h3>
+          <p>
+            Refresh Resona's music data and reload the available content.
+          </p>
+          <button class="secondary-button" data-resona-action="refresh">
+            Refresh music
+          </button>
+        </div>
+
+        <div class="settings-card">
+          <h3>Your library</h3>
+          <p>
+            Export a copy of your library data where supported.
+          </p>
+          <button class="secondary-button" id="export-library-button-settings">
+            Export library
+          </button>
+        </div>
+
+        <div class="settings-card">
+          <h3>About Resona</h3>
+          <p>
+            Resona is being built to connect listeners with music from
+            every part of the world.
+          </p>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p>© <span id="resona-year">2026</span> Resona. Your world. Your sound.</p>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- MOBILE NAVIGATION -->
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <a href="#home" class="nav-link is-active" data-navigate="home">
+      <span class="nav-icon">⌂</span>
+      <span>Home</span>
+    </a>
+    <a href="#explore" class="nav-link" data-navigate="explore">
+      <span class="nav-icon">✧</span>
+      <span>Explore</span>
+    </a>
+    <a href="#search" class="nav-link" data-navigate="search">
+      <span class="nav-icon">⌕</span>
+      <span>Search</span>
+    </a>
+    <a href="#library" class="nav-link" data-navigate="library">
+      <span class="nav-icon">▤</span>
+      <span>Library</span>
+    </a>
+    <a href="#playlists" class="nav-link" data-navigate="playlists">
+      <span class="nav-icon">☷</span>
+      <span>Playlists</span>
+    </a>
   </nav>
 
-  <div class="nav-right">
-
-    <button class="cart" aria-label="Shopping cart">
-      ♧
-      <span class="cart-count" id="cartCount">0</span>
-    </button>
-
-  </div>
-
-</header>
-
-
-<!-- =================================
-     PAGE ONE
-================================= -->
-
-<main>
-
-<section id="home">
-
-  <div class="hero-content">
-
-    <div class="hero-text">
-
-      <div class="eyebrow">
-        THE ART OF SOUND
-      </div>
-
-      <h1>
-        HEAR<br>
-        BEYOND<br>
-        <span>LIMITS.</span>
-      </h1>
-
-      <p class="hero-description">
-        Precision-engineered audio meets extraordinary
-        comfort. Discover a more beautiful way to
-        experience sound.
-      </p>
-
-      <div class="hero-buttons">
-
-        <button class="btn btn-primary"
-          onclick="goToCollection()">
-          EXPLORE COLLECTION →
-        </button>
-
-        <button class="btn btn-secondary"
-          onclick="goToCollection()">
-          DISCOVER AURUM
-        </button>
-
-      </div>
-
-    </div>
-
-
-    <div class="hero-visual">
-
-      <div class="hero-circle"></div>
-
+  <!-- PERSISTENT MINI PLAYER INTERFACE -->
+  <section id="mini-player" class="mini-player" hidden aria-label="Music player">
+    <div
+      id="mini-player-open"
+      class="mini-track"
+      role="button"
+      tabindex="0"
+      aria-label="Open now playing"
+    >
       <img
-        class="hero-product"
-        src="images/hero-headphone.png"
-        alt="AURUM premium headphones"
+        id="mini-player-cover"
+        src=""
+        alt=""
       >
-
+      <div class="mini-track-info">
+        <strong id="mini-player-title">Nothing playing</strong>
+        <span id="mini-player-artist">Choose a track</span>
+      </div>
     </div>
 
-  </div>
-
-
-  <div class="hero-bottom">
-
-    <span>EST. 2026 · AURUM AUDIO</span>
-
-    <span>SCROLL TO DISCOVER ↓</span>
-
-  </div>
-
-</section>
-
-
-<!-- =================================
-     PAGE TWO
-     CIRCULAR PRODUCT SHOWROOM
-================================= -->
-
-<section id="collection">
-
-  <div class="collection-heading">
-
-    <div class="eyebrow">
-      THE AURUM COLLECTION
-    </div>
-
-    <h2>
-      FIND YOUR <span>SOUND.</span>
-    </h2>
-
-    <p>
-      Explore our collection of carefully selected
-      audio essentials. Every detail matters.
-    </p>
-
-  </div>
-
-
-  <!-- PRODUCT CAROUSEL -->
-
-  <div class="carousel-container">
-
-    <div class="hanger-line"></div>
-
-    <div class="carousel-track" id="carouselTrack">
-
-
-      <!-- PRODUCT 1 -->
-
-      <article class="carousel-item active"
-        data-index="0"
-        onclick="selectProduct(0)">
-
-        <div class="product-circle"></div>
-
-        <img
-          class="carousel-image"
-          src="images/headphone-01.png"
-          alt="AURUM A1 headphones"
-        >
-
-        <div class="product-caption">
-
-          <h3>AURUM A1</h3>
-
-          <span>₦85,000</span>
-
-        </div>
-
-      </article>
-
-
-      <!-- PRODUCT 2 -->
-
-      <article class="carousel-item"
-        data-index="1"
-        onclick="selectProduct(1)">
-
-        <div class="product-circle"></div>
-
-        <img
-          class="carousel-image"
-          src="images/headphone-02.png"
-          alt="AURUM X2 headphones"
-        >
-
-        <div class="product-caption">
-
-          <h3>AURUM X2</h3>
-
-          <span>₦110,000</span>
-
-        </div>
-
-      </article>
-
-
-      <!-- PRODUCT 3 -->
-
-      <article class="carousel-item"
-        data-index="2"
-        onclick="selectProduct(2)">
-
-        <div class="product-circle"></div>
-
-        <img
-          class="carousel-image"
-          src="images/headphone-03.png"
-          alt="AURUM PRO headphones"
-        >
-
-        <div class="product-caption">
-
-          <h3>AURUM PRO</h3>
-
-          <span>₦145,000</span>
-
-        </div>
-
-      </article>
-
-
-      <!-- PRODUCT 4 -->
-
-      <article class="carousel-item"
-        data-index="3"
-        onclick="selectProduct(3)">
-
-        <div class="product-circle"></div>
-
-        <img
-          class="carousel-image"
-          src="images/headphone-01.png"
-          alt="AURUM STUDIO headphones"
-        >
-
-        <div class="product-caption">
-
-          <h3>AURUM STUDIO</h3>
-
-          <span>₦125,000</span>
-
-        </div>
-
-      </article>
-
-
-      <!-- PRODUCT 5 -->
-
-      <article class="carousel-item"
-        data-index="4"
-        onclick="selectProduct(4)">
-
-        <div class="product-circle"></div>
-
-        <img
-          class="carousel-image"
-          src="images/headphone-02.png"
-          alt="AURUM ELITE headphones"
-        >
-
-        <div class="product-caption">
-
-          <h3>AURUM ELITE</h3>
-
-          <span>₦165,000</span>
-
-        </div>
-
-      </article>
-
-    </div>
-
-  </div>
-
-
-  <!-- SELECTED PRODUCT DETAILS -->
-
-  <div class="selected-product">
-
-    <div class="selected-tag" id="selectedTag">
-      FLAGSHIP COLLECTION
-    </div>
-
-    <h2 id="selectedName">
-      AURUM A1
-    </h2>
-
-    <p class="selected-description"
-      id="selectedDescription">
-
-      Experience extraordinary clarity, deep bass
-      and exceptional comfort. Designed for those
-      who demand more from every moment.
-
-    </p>
-
-    <div class="selected-price" id="selectedPrice">
-      ₦85,000
-    </div>
-
-    <div class="selected-actions">
-
-      <button class="btn btn-primary"
-        onclick="viewSelectedProduct()">
-
-        VIEW PRODUCT →
-
+    <div class="player-controls">
+      <button id="mini-player-previous" aria-label="Previous track">◀</button>
+      <button
+        id="mini-player-toggle"
+        class="play-button"
+        aria-label="Play or pause"
+      >
+        <span data-play-icon>▶</span>
       </button>
-
-      <button class="btn btn-secondary"
-        onclick="addSelectedProduct()">
-
-        ADD TO CART +
-
-      </button>
-
+      <button id="mini-player-next" aria-label="Next track">▶</button>
     </div>
+  </section>
 
-  </div>
+  <!-- NOW PLAYING OVERLAY -->
+  <section id="now-playing" class="now-playing" hidden aria-label="Now playing">
+    <div class="now-playing-inner">
 
-
-  <!-- CAROUSEL NAVIGATION -->
-
-  <div class="carousel-controls">
-
-    <button class="carousel-arrow"
-      onclick="moveCarousel(-1)"
-      aria-label="Previous product">
-
-      ←
-
-    </button>
-
-    <div class="carousel-position" id="carouselDots">
-
-      <span class="position-dot active"
-        onclick="selectProduct(0)"></span>
-
-      <span class="position-dot"
-        onclick="selectProduct(1)"></span>
-
-      <span class="position-dot"
-        onclick="selectProduct(2)"></span>
-
-      <span class="position-dot"
-        onclick="selectProduct(3)"></span>
-
-      <span class="position-dot"
-        onclick="selectProduct(4)"></span>
-
-    </div>
-
-    <button class="carousel-arrow"
-      onclick="moveCarousel(1)"
-      aria-label="Next product">
-
-      →
-
-    </button>
-
-  </div>
-
-
-  <div class="carousel-hint">
-    SWIPE OR DRAG TO EXPLORE THE COLLECTION
-  </div>
-
-</section>
-
-</main>
-
-
-<!-- =================================
-     FOOTER
-================================= -->
-
-<footer class="brand-footer">
-
-  <div class="footer-brand">
-
-    <h3>AURUM</h3>
-
-    <p>
-      A different kind of listening.
-    </p>
-
-  </div>
-
-  <div class="footer-links">
-
-    <a href="#home">Home</a>
-
-    <a href="#collection">Collection</a>
-
-    <a href="#home">Our Story</a>
-
-  </div>
-
-  <div class="footer-brand">
-
-    <p>© 2026 AURUM AUDIO</p>
-
-  </div>
-
-</footer>
-
-
-<!-- =================================
-     PRODUCT MODAL
-================================= -->
-
-<div id="modal">
-
-  <div class="modal-box">
-
-    <button class="modal-close"
-      onclick="closeProduct()">
-
-      ×
-
-    </button>
-
-    <img id="modalImage" src="" alt="">
-
-    <div class="modal-content">
-
-      <div class="eyebrow">
-        AURUM COLLECTION
+      <div class="now-playing-top">
+        <span>Now playing</span>
+        <button
+          id="now-playing-close"
+          class="icon-button"
+          aria-label="Close now playing"
+        >✕</button>
       </div>
 
-      <h2 id="modalName"></h2>
+      <div class="now-playing-content">
+        <img
+          id="now-playing-cover"
+          class="now-playing-cover"
+          src=""
+          alt="Album artwork"
+        >
 
-      <p id="modalDescription"></p>
+        <div class="now-playing-info">
+          <h2 id="now-playing-title">Nothing playing</h2>
+          <p id="now-playing-artist">Choose a track to begin</p>
 
-      <div class="modal-price" id="modalPrice"></div>
+          <div id="player-message" class="player-message" aria-live="polite"></div>
 
-      <button class="btn btn-primary"
-        id="modalAdd">
+          <div
+            id="player-progress-track"
+            class="progress-track"
+            role="slider"
+            tabindex="0"
+            aria-label="Track progress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div id="player-progress-fill" class="progress-fill"></div>
+          </div>
 
-        ADD TO CART +
+          <div class="time-row">
+            <span id="player-current-time">0:00</span>
+            <span id="player-duration">0:00</span>
+          </div>
 
-      </button>
+          <div class="now-playing-controls">
+            <button data-resona-action="shuffle" aria-label="Shuffle">⤨</button>
+            <button id="player-previous" aria-label="Previous track">◀</button>
+            <button id="player-toggle" class="play-button" aria-label="Play or pause">
+              <span data-play-icon>▶</span>
+            </button>
+            <button id="player-next" aria-label="Next track">▶</button>
+            <button data-resona-action="repeat" aria-label="Repeat">↻</button>
+          </div>
+        </div>
+      </div>
 
     </div>
-
-  </div>
-
-</div>
-
-
-<!-- =================================
-     JAVASCRIPT
-================================= -->
-
-<script>
-
-/* PRODUCT DATABASE */
-
-const products = [
-
-  {
-    name:"AURUM A1",
-    price:85000,
-    tag:"FLAGSHIP COLLECTION",
-    image:"images/headphone-01.png",
-    description:
-      "Experience extraordinary clarity, deep bass and exceptional comfort. Designed for those who demand more from every moment."
-  },
-
-  {
-    name:"AURUM X2",
-    price:110000,
-    tag:"WIRELESS COLLECTION",
-    image:"images/headphone-02.png",
-    description:
-      "Freedom without compromise. Enjoy immersive wireless sound, extended battery performance and effortless everyday listening."
-  },
-
-  {
-    name:"AURUM PRO",
-    price:145000,
-    tag:"PRO COLLECTION",
-    image:"images/headphone-03.png",
-    description:
-      "Professional-inspired audio performance, premium materials and refined acoustics for an exceptional listening experience."
-  },
-
-  {
-    name:"AURUM STUDIO",
-    price:125000,
-    tag:"STUDIO COLLECTION",
-    image:"images/headphone-01.png",
-    description:
-      "Designed for focused listening, balanced sound reproduction and lasting comfort. A refined companion for music lovers."
-  },
-
-  {
-    name:"AURUM ELITE",
-    price:165000,
-    tag:"PREMIUM COLLECTION",
-    image:"images/headphone-02.png",
-    description:
-      "A premium listening experience combining elegant aesthetics, immersive audio and exceptional everyday comfort."
-  }
-
-];
-
-
-/* ELEMENTS */
-
-const track = document.getElementById("carouselTrack");
-
-const items = [
-  ...document.querySelectorAll(".carousel-item")
-];
-
-const dots = [
-  ...document.querySelectorAll(".position-dot")
-];
-
-let selectedIndex = 0;
-
-let cart = [];
-
-
-/* NAVIGATION */
-
-function goToCollection() {
-
-  document.getElementById("collection").scrollIntoView({
-    behavior:"smooth"
-  });
-
-}
-
-
-/* FORMAT PRICE */
-
-function formatPrice(price) {
-
-  return "₦" + price.toLocaleString("en-NG");
-
-}
-
-
-/* SELECT PRODUCT */
-
-function selectProduct(index, shouldScroll = true) {
-
-  selectedIndex = Math.max(
-    0,
-    Math.min(index, products.length - 1)
-  );
-
-  const product = products[selectedIndex];
-
-  /* Update active product */
-
-  items.forEach((item, i) => {
-
-    item.classList.remove("active","near");
-
-    if (i === selectedIndex) {
-
-      item.classList.add("active");
-
-    }
-
-    else if (Math.abs(i - selectedIndex) === 1) {
-
-      item.classList.add("near");
-
-    }
-
-  });
-
-
-  /* Update product information */
-
-  document.getElementById("selectedTag").textContent =
-    product.tag;
-
-  document.getElementById("selectedName").textContent =
-    product.name;
-
-  document.getElementById("selectedDescription").textContent =
-    product.description;
-
-  document.getElementById("selectedPrice").textContent =
-    formatPrice(product.price);
-
-
-  /* Update dots */
-
-  dots.forEach((dot, i) => {
-
-    dot.classList.toggle(
-      "active",
-      i === selectedIndex
-    );
-
-  });
-
-
-  /* Center selected product */
-
-  if (shouldScroll) {
-
-    const item = items[selectedIndex];
-
-    const target =
-      item.offsetLeft +
-      item.offsetWidth / 2 -
-      track.clientWidth / 2;
-
-    track.scrollTo({
-
-      left:target,
-
-      behavior:"smooth"
-
-    });
-
-  }
-
-}
-
-
-/* CAROUSEL ARROWS */
-
-function moveCarousel(direction) {
-
-  const next = selectedIndex + direction;
-
-  if (next < 0 || next >= products.length) return;
-
-  selectProduct(next);
-
-}
-
-
-/* DETECT MANUAL SWIPING */
-
-let scrollTimer;
-
-track.addEventListener("scroll", () => {
-
-  clearTimeout(scrollTimer);
-
-  scrollTimer = setTimeout(() => {
-
-    const center =
-      track.scrollLeft + track.clientWidth / 2;
-
-    let closestIndex = 0;
-
-    let closestDistance = Infinity;
-
-    items.forEach((item, index) => {
-
-      const itemCenter =
-        item.offsetLeft + item.offsetWidth / 2;
-
-      const distance = Math.abs(center - itemCenter);
-
-      if (distance < closestDistance) {
-
-        closestDistance = distance;
-
-        closestIndex = index;
-
+  </section>
+
+  <!-- APPLICATION MODULES -->
+  <script src="./config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/shell-bridge.js"></script>
+  <script src="./js/player.js"></script>
+  <script src="./js/discovery.js"></script>
+  <script src="./js/search.js"></script>
+  <script src="./js/library.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/app.js"></script>
+
+  <script>
+    // Small page-only enhancements. Playback remains controlled by ResonaPlayer.
+    document.getElementById("resona-year").textContent =
+      new Date().getFullYear();
+
+    // The settings page has its own export button.
+    // Forward it to the export control already handled by app.js.
+    document.getElementById("export-library-button-settings")
+      ?.addEventListener("click", () => {
+        document.getElementById("export-library-button")?.click();
+      });
+
+    // Make the mini-player open control keyboard accessible.
+    const miniOpen = document.getElementById("mini-player-open");
+
+    miniOpen?.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        miniOpen.click();
       }
-
     });
-
-    if (closestIndex !== selectedIndex) {
-
-      selectProduct(closestIndex, false);
-
-    }
-
-  }, 100);
-
-});
-
-
-/* INITIAL POSITION */
-
-window.addEventListener("load", () => {
-
-  selectProduct(0);
-
-});
-
-
-/* PRODUCT DETAILS */
-
-function viewSelectedProduct() {
-
-  openProduct(selectedIndex);
-
-}
-
-
-function openProduct(index) {
-
-  const product = products[index];
-
-  document.getElementById("modalImage").src =
-    product.image;
-
-  document.getElementById("modalName").textContent =
-    product.name;
-
-  document.getElementById("modalDescription").textContent =
-    product.description;
-
-  document.getElementById("modalPrice").textContent =
-    formatPrice(product.price);
-
-  document.getElementById("modalAdd").onclick = () => {
-
-    addCart(index);
-
-    closeProduct();
-
-  };
-
-  document.getElementById("modal").classList.add("open");
-
-}
-
-
-function closeProduct() {
-
-  document.getElementById("modal").classList.remove("open");
-
-}
-
-
-/* CLOSE MODAL */
-
-document.getElementById("modal").addEventListener("click", e => {
-
-  if (e.target.id === "modal") {
-
-    closeProduct();
-
-  }
-
-});
-
-
-document.addEventListener("keydown", e => {
-
-  if (e.key === "Escape") {
-
-    closeProduct();
-
-  }
-
-  if (
-    document.getElementById("modal").classList.contains("open")
-  ) return;
-
-  if (e.key === "ArrowRight") {
-
-    moveCarousel(1);
-
-  }
-
-  if (e.key === "ArrowLeft") {
-
-    moveCarousel(-1);
-
-  }
-
-});
-
-
-/* CART */
-
-function addCart(index) {
-
-  cart.push(products[index]);
-
-  document.getElementById("cartCount").textContent =
-    cart.length;
-
-  alert(products[index].name + " added to cart!");
-
-}
-
-
-function addSelectedProduct() {
-
-  addCart(selectedIndex);
-
-}
-
-</script>
+  </script>
 
 </body>
-  </html>
+          </html>
