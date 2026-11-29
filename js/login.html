@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Log In | Resona</title>
+
+    <meta name="description" content="Log in to your Resona account and enjoy music from around the world.">
+
+    <style>
+        :root {
+            --bg: #100B19;
+            --surface: #191225;
+            --surface-2: #231832;
+            --border: rgba(255,255,255,.22);
+            --text: #FFFFFF;
+            --muted: #B8A9C9;
+            --purple: #9147E8;
+            --purple-light: #B77AFF;
+            --teal: #38D6C5;
+            --danger: #FF7777;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at 15% 10%, rgba(145,71,232,.20), transparent 35%),
+                radial-gradient(circle at 90% 90%, rgba(56,214,197,.10), transparent 35%),
+                var(--bg);
+
+            color: var(--text);
+            font-family: Arial, Helvetica, sans-serif;
+
+            display: flex;
+            flex-direction: column;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .topbar {
+            width: 100%;
+            padding: 24px 7%;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            font-size: 27px;
+            font-weight: 800;
+            letter-spacing: -1px;
+        }
+
+        .logo span {
+            color: var(--purple-light);
+        }
+
+        .top-signup {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .top-signup a {
+            color: var(--teal);
+            font-weight: bold;
+            margin-left: 5px;
+        }
+
+        .main {
+            width: 100%;
+            max-width: 490px;
+
+            margin: 55px auto 65px;
+            padding: 0 20px;
+
+            flex: 1;
+        }
+
+        .heading {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .heading h1 {
+            font-size: 35px;
+            margin-bottom: 12px;
+            letter-spacing: -1px;
+        }
+
+        .heading p {
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .form-card {
+            background: rgba(25,18,37,.94);
+
+            border: 1px solid var(--border);
+            border-radius: 20px;
+
+            padding: 32px;
+
+            box-shadow: 0 20px 70px rgba(0,0,0,.25);
+        }
+
+        .field {
+            margin-bottom: 21px;
+        }
+
+        .field label {
+            display: block;
+
+            font-size: 13px;
+            font-weight: bold;
+
+            margin-bottom: 9px;
+        }
+
+        .field input {
+            width: 100%;
+            padding: 15px;
+
+            background: #110C19;
+
+            border: 1px solid var(--border);
+            border-radius: 10px;
+
+            color: white;
+            outline: none;
+
+            font-size: 14px;
+        }
+
+        .field input:focus {
+            border-color: var(--purple-light);
+
+            box-shadow:
+                0 0 0 3px rgba(145,71,232,.12);
+        }
+
+        .field input::placeholder {
+            color: #81748F;
+        }
+
+        .password-wrap {
+            position: relative;
+        }
+
+        .password-wrap input {
+            padding-right: 65px;
+        }
+
+        .show-password {
+            position: absolute;
+
+            right: 13px;
+            top: 50%;
+
+            transform: translateY(-50%);
+
+            border: none;
+            background: transparent;
+
+            color: var(--teal);
+            font-size: 12px;
+
+            cursor: pointer;
+        }
+
+        .form-options {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            gap: 10px;
+
+            margin: 5px 0 25px;
+        }
+
+        .remember {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .remember input {
+            accent-color: var(--purple);
+        }
+
+        .forgot {
+            color: var(--teal);
+            font-size: 12px;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+
+            border: none;
+            border-radius: 11px;
+
+            background: linear-gradient(
+                110deg,
+                var(--purple),
+                #7135C8
+            );
+
+            color: white;
+
+            font-size: 15px;
+            font-weight: bold;
+
+            cursor: pointer;
+            transition: .2s;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+
+            box-shadow:
+                0 8px 25px rgba(145,71,232,.25);
+        }
+
+        .submit-btn:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .message {
+            display: none;
+
+            padding: 13px;
+            margin-top: 17px;
+
+            border-radius: 9px;
+
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .message.error {
+            display: block;
+
+            background: rgba(255,119,119,.10);
+            border: 1px solid rgba(255,119,119,.35);
+
+            color: var(--danger);
+        }
+
+        .message.info {
+            display: block;
+
+            background: rgba(56,214,197,.09);
+            border: 1px solid rgba(56,214,197,.3);
+
+            color: var(--teal);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+
+            gap: 13px;
+
+            margin: 27px 0;
+
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: "";
+
+            height: 1px;
+            flex: 1;
+
+            background: var(--border);
+        }
+
+        .signup-bottom {
+            text-align: center;
+
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .signup-bottom a {
+            color: var(--teal);
+            font-weight: bold;
+        }
+
+        footer {
+            text-align: center;
+
+            padding: 22px;
+
+            color: #81748F;
+            font-size: 11px;
+        }
+
+        @media(max-width: 480px) {
+
+            .topbar {
+                padding: 20px;
+            }
+
+            .heading h1 {
+                font-size: 30px;
+            }
+
+            .form-card {
+                padding: 23px;
+            }
+
+            .main {
+                margin-top: 35px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+    <header class="topbar">
+
+        <a href="./index.html" class="logo">
+            resona<span>.</span>
+        </a>
+
+        <div class="top-signup">
+
+            New to Resona?
+
+            <a href="./signup.html">
+                Sign up
+            </a>
+
+        </div>
+
+    </header>
+
+
+
+    <main class="main">
+
+
+        <div class="heading">
+
+            <h1>Welcome back.</h1>
+
+            <p>
+                Your music, your world.
+
+                Log in to continue your Resona experience.
+            </p>
+
+        </div>
+
+
+
+        <section class="form-card">
+
+
+            <form id="loginForm">
+
+
+                <div class="field">
+
+                    <label for="email">
+                        Email address
+                    </label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="you@example.com"
+                        autocomplete="email"
+                        required
+                    >
+
+                </div>
+
+
+
+                <div class="field">
+
+                    <label for="password">
+                        Password
+                    </label>
+
+                    <div class="password-wrap">
+
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Enter your password"
+                            autocomplete="current-password"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="show-password"
+                            id="togglePassword"
+                        >
+                            Show
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+
+                <div class="form-options">
+
+
+                    <label class="remember">
+
+                        <input
+                            type="checkbox"
+                            id="rememberMe"
+                        >
+
+                        Remember me
+
+                    </label>
+
+
+                    <a href="./forgot-password.html" class="forgot">
+                        Forgot password?
+                    </a>
+
+
+                </div>
+
+
+
+                <button
+                    type="submit"
+                    class="submit-btn"
+                    id="loginBtn"
+                >
+                    Log in
+                </button>
+
+
+
+                <div
+                    id="formMessage"
+                    class="message"
+                    role="status"
+                    aria-live="polite"
+                ></div>
+
+
+
+                <div class="divider">
+                    OR
+                </div>
+
+
+
+                <div class="signup-bottom">
+
+                    Don't have an account?
+
+                    <a href="./signup.html">
+                        Create one
+                    </a>
+
+                </div>
+
+
+            </form>
+
+
+        </section>
+
+
+    </main>
+
+
+
+    <footer>
+
+        © <span id="year"></span> Resona. All rights reserved.
+
+    </footer>
+
+
+
+    <script>
+
+
+        const form = document.getElementById("loginForm");
+
+        const password = document.getElementById("password");
+
+        const togglePassword =
+            document.getElementById("togglePassword");
+
+        const message =
+            document.getElementById("formMessage");
+
+
+
+        document.getElementById("year").textContent =
+            new Date().getFullYear();
+
+
+
+        // Show or hide password
+
+        togglePassword.addEventListener("click", function() {
+
+            if (password.type === "password") {
+
+                password.type = "text";
+
+                togglePassword.textContent = "Hide";
+
+            } else {
+
+                password.type = "password";
+
+                togglePassword.textContent = "Show";
+
+            }
+
+        });
+
+
+
+        function showMessage(text, type) {
+
+            message.textContent = text;
+
+            message.className = "message " + type;
+
+        }
+
+
+
+        // Login form validation
+
+        form.addEventListener("submit", function(event) {
+
+            event.preventDefault();
+
+
+            message.className = "message";
+            message.textContent = "";
+
+
+            const email =
+                document.getElementById("email").value.trim();
+
+            const passwordValue = password.value;
+
+
+            if (!email || !passwordValue) {
+
+                showMessage(
+                    "Please enter your email address and password.",
+                    "error"
+                );
+
+                return;
+
+            }
+
+
+            /*
+                BACKEND CONNECTION NOT YET IMPLEMENTED.
+
+                This form currently performs basic validation.
+
+                Once Supabase authentication is configured,
+                this section will securely authenticate the user.
+            */
+
+
+            showMessage(
+                "The login interface is ready. Real account login " +
+                "will become available after the authentication " +
+                "backend is connected.",
+                "info"
+            );
+
+
+            console.log("Login form validated:", {
+                email: email,
+                rememberMe:
+                    document.getElementById("rememberMe").checked
+            });
+
+        });
+
+
+    </script>
+
+
+</body>
+
+                          </html>
