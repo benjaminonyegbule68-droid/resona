@@ -3,23 +3,33 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0A0F0E">
+  <meta name="theme-color" content="#130D20">
 
   <title>Resona — Your World. Your Sound.</title>
   <meta name="description" content="Discover music, explore artists, build your library and enjoy your sound with Resona.">
 
   <style>
     :root {
-      --bg: #0A0F0E;
-      --surface: #121A19;
-      --surface-2: #1A2422;
-      --surface-3: #24302E;
-      --border: #2E3C3A;
-      --text: #F2F8F7;
-      --muted: #8BA8A4;
-      --purple: #2DD4BF;
-      --purple-2: #5EEAD4;
-      --danger: #F87171;
+      /* RESONA PURPLE + WHITE THEME */
+
+      --bg: #100B19;
+      --surface: #191225;
+      --surface-2: #231832;
+      --surface-3: #30213F;
+
+      --border: rgba(255, 255, 255, 0.32);
+      --border-soft: rgba(255, 255, 255, 0.17);
+      --border-strong: rgba(255, 255, 255, 0.55);
+
+      --text: #FFFFFF;
+      --muted: #B8A9C9;
+
+      --purple: #9147E8;
+      --purple-2: #B77AFF;
+      --purple-3: #D3A9FF;
+
+      --danger: #FF7373;
+
       --radius: 18px;
       --sidebar-width: 230px;
       --player-height: 82px;
@@ -38,7 +48,8 @@
       min-height: 100vh;
       background: var(--bg);
       color: var(--text);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system,
+        BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
     button, input, select {
@@ -53,7 +64,7 @@
     a:focus-visible,
     input:focus-visible,
     select:focus-visible {
-      outline: 2px solid var(--purple);
+      outline: 2px solid var(--purple-3);
       outline-offset: 3px;
     }
 
@@ -77,7 +88,7 @@
       inset: 0 auto 0 0;
       width: var(--sidebar-width);
       padding: 28px 18px;
-      background: #0F1615;
+      background: #160F21;
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
@@ -99,9 +110,11 @@
       place-items: center;
       border-radius: 13px;
       background: var(--purple);
+      border: 1px solid rgba(255,255,255,.7);
       color: #FFFFFF;
       font-size: 21px;
       font-weight: 900;
+      box-shadow: 0 0 18px rgba(145,71,232,.3);
     }
 
     .brand-name {
@@ -116,7 +129,7 @@
     }
 
     .nav-label {
-      color: #6B8A86;
+      color: #A58DBB;
       font-size: 10px;
       font-weight: 800;
       letter-spacing: 1.7px;
@@ -143,19 +156,21 @@
       font-size: 13px;
       font-weight: 650;
       text-align: left;
-      transition: background .2s ease, color .2s ease, border-color .2s ease;
+      transition: background .2s ease, color .2s ease,
+        border-color .2s ease;
     }
 
     .nav-link:hover {
       background: var(--surface-2);
-      color: var(--purple-2);
+      color: var(--purple-3);
+      border-color: var(--border-soft);
     }
 
     .nav-link.is-active,
     .nav-link.active {
-      color: #5EEAD4;
-      background: #1A2E2C;
-      border-color: #2DD4BF;
+      color: #FFFFFF;
+      background: #39234F;
+      border-color: var(--border-strong);
     }
 
     .nav-icon {
@@ -171,15 +186,15 @@
     .sidebar-note {
       padding: 16px;
       border-radius: 15px;
-      background: #1A2422;
-      border: 1px solid #2E3C3A;
+      background: #21172E;
+      border: 1px solid var(--border);
     }
 
     .sidebar-note strong {
       display: block;
       font-size: 13px;
       margin-bottom: 6px;
-      color: var(--purple-2);
+      color: var(--purple-3);
     }
 
     .sidebar-note p {
@@ -236,9 +251,9 @@
 
     .icon-button:hover,
     .secondary-button:hover {
-      border-color: var(--purple);
+      border-color: var(--border-strong);
       background: var(--surface-2);
-      color: var(--purple-2);
+      color: var(--purple-3);
     }
 
     .page {
@@ -271,9 +286,16 @@
       display: flex;
       align-items: center;
       border-radius: 25px;
-      border: 1px solid #2DD4BF;
-      background: #1A2422;
+      border: 1px solid var(--border-strong);
+      background:
+        radial-gradient(
+          circle at 85% 15%,
+          rgba(183,122,255,.32),
+          transparent 40%
+        ),
+        linear-gradient(120deg, #29163E, #46246A, #21152F);
       margin-bottom: 38px;
+      box-shadow: 0 10px 35px rgba(0,0,0,.18);
     }
 
     .hero-content {
@@ -283,7 +305,7 @@
     }
 
     .eyebrow {
-      color: var(--purple-2);
+      color: var(--purple-3);
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 2px;
@@ -299,7 +321,7 @@
     }
 
     .hero p {
-      color: #A3C2BD;
+      color: #E1D3EF;
       max-width: 430px;
       font-size: 14px;
       line-height: 1.7;
@@ -313,9 +335,9 @@
       gap: 9px;
       min-height: 44px;
       padding: 12px 20px;
-      border: 0;
+      border: 1px solid rgba(255,255,255,.65);
       border-radius: 12px;
-      color: #0A0F0E;
+      color: #FFFFFF;
       background: var(--purple);
       font-size: 13px;
       font-weight: 800;
@@ -323,8 +345,9 @@
     }
 
     .primary-button:hover {
-      background: #5EEAD4;
+      background: #A65AF5;
       transform: translateY(-1px);
+      border-color: #FFFFFF;
     }
 
     /* SECTIONS AND CARDS */
@@ -349,7 +372,7 @@
     }
 
     .section-heading button {
-      color: var(--purple-2);
+      color: var(--purple-3);
       background: transparent;
       border: 0;
       font-size: 12px;
@@ -357,15 +380,10 @@
     }
 
     .section-heading button:hover {
-      color: #99F6E4;
+      color: #FFFFFF;
     }
 
-    .card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-      gap: 17px;
-    }
-
+    .card-grid,
     .track-grid,
     .entity-grid {
       display: grid;
@@ -387,9 +405,10 @@
     .track-card:hover,
     .entity-card:hover,
     .resona-track-card:hover {
-      background: #1A2422;
-      border-color: #2DD4BF;
+      background: #281B38;
+      border-color: #FFFFFF;
       transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(145,71,232,.14);
     }
 
     .track-card img,
@@ -429,10 +448,10 @@
     .empty-state {
       grid-column: 1 / -1;
       padding: 28px 20px;
-      border: 1px dashed #2E3C3A;
+      border: 1px dashed var(--border);
       border-radius: 15px;
       color: var(--muted);
-      background: #0F1615;
+      background: var(--surface);
       text-align: center;
       font-size: 13px;
       line-height: 1.7;
@@ -451,14 +470,16 @@
       border-radius: 14px;
       background: var(--surface);
       margin-bottom: 22px;
+      transition: .2s ease;
     }
 
     .search-box:focus-within {
-      border-color: var(--purple);
+      border-color: #FFFFFF;
+      box-shadow: 0 0 0 2px rgba(183,122,255,.18);
     }
 
     .search-box span {
-      color: var(--purple-2);
+      color: var(--purple-3);
       font-size: 19px;
     }
 
@@ -473,7 +494,7 @@
     }
 
     .search-box input::placeholder {
-      color: #6B8A86;
+      color: #A58DBB;
     }
 
     .filter-row {
@@ -494,7 +515,7 @@
     }
 
     .filter-row option {
-      background: #121A19;
+      background: #191225;
       color: var(--text);
     }
 
@@ -515,12 +536,12 @@
 
     .danger-button {
       color: var(--danger);
-      border-color: #4A2E2E;
+      border-color: rgba(255,115,115,.35);
     }
 
     .danger-button:hover {
-      color: var(--purple-2);
-      border-color: var(--purple);
+      color: #FFFFFF;
+      border-color: var(--danger);
     }
 
     .settings-card {
@@ -557,10 +578,10 @@
       display: flex;
       align-items: center;
       gap: 18px;
-      border: 1px solid #2E3C3A;
+      border: 1px solid var(--border-strong);
       border-radius: 17px;
-      background: #121A19;
-      box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+      background: #191225;
+      box-shadow: 0 8px 30px rgba(0,0,0,.4);
     }
 
     .mini-track {
@@ -622,15 +643,16 @@
 
     .player-controls button:hover,
     .mini-player button:hover {
-      color: var(--purple-2);
+      color: var(--purple-3);
     }
 
     .player-controls .play-button,
     .mini-player .play-button {
       width: 42px;
       height: 42px;
+      border: 1px solid rgba(255,255,255,.75);
       border-radius: 50%;
-      color: #0A0F0E;
+      color: #FFFFFF;
       background: var(--purple);
       font-size: 17px;
       font-weight: 900;
@@ -638,8 +660,8 @@
 
     .player-controls .play-button:hover,
     .mini-player .play-button:hover {
-      background: #5EEAD4;
-      color: #0A0F0E;
+      background: #A65AF5;
+      color: #FFFFFF;
     }
 
     /* NOW PLAYING */
@@ -651,7 +673,7 @@
       padding: 25px;
       display: grid;
       place-items: center;
-      background: #0A0F0E;
+      background: #100B19;
       overflow-y: auto;
     }
 
@@ -687,9 +709,10 @@
       max-width: 370px;
       aspect-ratio: 1;
       object-fit: cover;
+      border: 1px solid var(--border-strong);
       border-radius: 22px;
       background: var(--surface-3);
-      box-shadow: 0 14px 38px rgba(0, 0, 0, .4);
+      box-shadow: 0 14px 38px rgba(0,0,0,.4);
     }
 
     .now-playing-info h2 {
@@ -707,7 +730,7 @@
 
     .player-message {
       min-height: 20px;
-      color: var(--purple-2);
+      color: var(--purple-3);
       font-size: 11px;
       margin-bottom: 15px;
     }
@@ -716,7 +739,7 @@
       width: 100%;
       height: 7px;
       border-radius: 10px;
-      background: #1F2E2C;
+      background: #30213F;
       cursor: pointer;
       overflow: hidden;
     }
@@ -725,7 +748,7 @@
       width: 0;
       height: 100%;
       border-radius: inherit;
-      background: var(--purple);
+      background: var(--purple-2);
     }
 
     .time-row {
@@ -754,21 +777,22 @@
     }
 
     .now-playing-controls button:hover {
-      color: var(--purple-2);
+      color: var(--purple-3);
     }
 
     .now-playing-controls .play-button {
       width: 58px;
       height: 58px;
+      border: 1px solid rgba(255,255,255,.8);
       border-radius: 50%;
-      color: #0A0F0E;
+      color: #FFFFFF;
       background: var(--purple);
       font-size: 22px;
     }
 
     .now-playing-controls .play-button:hover {
-      color: #0A0F0E;
-      background: #5EEAD4;
+      color: #FFFFFF;
+      background: #A65AF5;
     }
 
     /* FOOTER */
@@ -824,7 +848,7 @@
         align-items: center;
         justify-content: space-between;
         padding: 13px 17px;
-        background: #0F1615;
+        background: #160F21;
         border-bottom: 1px solid var(--border);
       }
 
@@ -920,7 +944,7 @@
         align-items: center;
         min-height: 59px;
         padding: 5px 4px env(safe-area-inset-bottom);
-        background: #0F1615;
+        background: #160F21;
         border-top: 1px solid var(--border);
       }
 
@@ -936,8 +960,9 @@
 
       .mobile-nav .nav-link.is-active,
       .mobile-nav .nav-link.active {
-        color: #5EEAD4;
-        background: #1A2E2C;
+        color: #FFFFFF;
+        background: #39234F;
+        border: 1px solid var(--border-strong);
       }
 
       .mobile-nav .nav-icon {
@@ -1396,7 +1421,7 @@
     </a>
   </nav>
 
-  <!-- PERSISTENT MINI PLAYER INTERFACE -->
+  <!-- PERSISTENT MINI PLAYER -->
   <section id="mini-player" class="mini-player" hidden aria-label="Music player">
     <div
       id="mini-player-open"
@@ -1405,11 +1430,7 @@
       tabindex="0"
       aria-label="Open now playing"
     >
-      <img
-        id="mini-player-cover"
-        src=""
-        alt=""
-      >
+      <img id="mini-player-cover" src="" alt="">
       <div class="mini-track-info">
         <strong id="mini-player-title">Nothing playing</strong>
         <span id="mini-player-artist">Choose a track</span>
@@ -1418,11 +1439,7 @@
 
     <div class="player-controls">
       <button id="mini-player-previous" aria-label="Previous track">◀</button>
-      <button
-        id="mini-player-toggle"
-        class="play-button"
-        aria-label="Play or pause"
-      >
+      <button id="mini-player-toggle" class="play-button" aria-label="Play or pause">
         <span data-play-icon>▶</span>
       </button>
       <button id="mini-player-next" aria-label="Next track">▶</button>
@@ -1435,37 +1452,24 @@
 
       <div class="now-playing-top">
         <span>Now playing</span>
-        <button
-          id="now-playing-close"
-          class="icon-button"
-          aria-label="Close now playing"
-        >✕</button>
+        <button id="now-playing-close" class="icon-button"
+          aria-label="Close now playing">✕</button>
       </div>
 
       <div class="now-playing-content">
-        <img
-          id="now-playing-cover"
-          class="now-playing-cover"
-          src=""
-          alt="Album artwork"
-        >
+        <img id="now-playing-cover" class="now-playing-cover"
+          src="" alt="Album artwork">
 
         <div class="now-playing-info">
           <h2 id="now-playing-title">Nothing playing</h2>
           <p id="now-playing-artist">Choose a track to begin</p>
 
-          <div id="player-message" class="player-message" aria-live="polite"></div>
+          <div id="player-message" class="player-message"
+            aria-live="polite"></div>
 
-          <div
-            id="player-progress-track"
-            class="progress-track"
-            role="slider"
-            tabindex="0"
-            aria-label="Track progress"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-valuenow="0"
-          >
+          <div id="player-progress-track" class="progress-track"
+            role="slider" tabindex="0" aria-label="Track progress"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div id="player-progress-fill" class="progress-fill"></div>
           </div>
 
@@ -1477,7 +1481,8 @@
           <div class="now-playing-controls">
             <button data-resona-action="shuffle" aria-label="Shuffle">⤨</button>
             <button id="player-previous" aria-label="Previous track">◀</button>
-            <button id="player-toggle" class="play-button" aria-label="Play or pause">
+            <button id="player-toggle" class="play-button"
+              aria-label="Play or pause">
               <span data-play-icon>▶</span>
             </button>
             <button id="player-next" aria-label="Next track">▶</button>
@@ -1501,18 +1506,14 @@
   <script src="./js/app.js"></script>
 
   <script>
-    // Small page-only enhancements. Playback remains controlled by ResonaPlayer.
     document.getElementById("resona-year").textContent =
       new Date().getFullYear();
 
-    // The settings page has its own export button.
-    // Forward it to the export control already handled by app.js.
     document.getElementById("export-library-button-settings")
       ?.addEventListener("click", () => {
         document.getElementById("export-library-button")?.click();
       });
 
-    // Make the mini-player open control keyboard accessible.
     const miniOpen = document.getElementById("mini-player-open");
 
     miniOpen?.addEventListener("keydown", event => {
