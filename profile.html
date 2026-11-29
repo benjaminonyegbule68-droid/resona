@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Profile | Resona</title>
+
+    <meta name="description" content="Your personal profile on Resona.">
+
+    <link rel="stylesheet" href="./css/shared.css">
+
+    <style>
+        :root {
+            --profile-bg: #100B19;
+            --profile-card: #191225;
+            --profile-card-2: #231832;
+            --profile-border: rgba(255,255,255,.12);
+            --profile-text: #ffffff;
+            --profile-muted: #B8A9C9;
+            --profile-purple: #9147E8;
+            --profile-purple-light: #B77AFF;
+            --profile-teal: #26D9C4;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--profile-bg);
+            color: var(--profile-text);
+            font-family: Arial, sans-serif;
+        }
+
+        button, input, textarea {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        .profile-page {
+            max-width: 1100px;
+            margin: auto;
+            padding: 35px 22px 80px;
+        }
+
+        .profile-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 30px;
+        }
+
+        .profile-top h1 {
+            font-size: 25px;
+            margin: 0;
+        }
+
+        .profile-top a {
+            color: var(--profile-muted);
+            text-decoration: none;
+        }
+
+        .profile-card {
+            background: var(--profile-card);
+            border: 1px solid var(--profile-border);
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .profile-cover {
+            height: 190px;
+            background:
+                radial-gradient(circle at 20% 20%, #9147E8, transparent 45%),
+                radial-gradient(circle at 80% 80%, #176B78, transparent 45%),
+                linear-gradient(120deg, #25143D, #121020);
+            position: relative;
+        }
+
+        .profile-cover::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(255,255,255,.04),
+                transparent
+            );
+        }
+
+        .profile-main {
+            padding: 0 35px 35px;
+        }
+
+        .profile-identity {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 20px;
+            margin-top: -65px;
+            position: relative;
+            flex-wrap: wrap;
+        }
+
+        .profile-avatar-wrapper {
+            position: relative;
+        }
+
+        .profile-avatar {
+            width: 135px;
+            height: 135px;
+            border-radius: 50%;
+            background: linear-gradient(
+                135deg,
+                var(--profile-purple),
+                var(--profile-teal)
+            );
+            border: 5px solid var(--profile-card);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            font-weight: bold;
+            overflow: hidden;
+        }
+
+        .profile-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .profile-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 11px 19px;
+            border-radius: 10px;
+            border: 1px solid var(--profile-border);
+            background: var(--profile-card-2);
+            color: white;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(
+                135deg,
+                var(--profile-purple),
+                #7133C2
+            );
+            border: none;
+        }
+
+        .btn-teal {
+            background: var(--profile-teal);
+            color: #101020;
+            border: none;
+        }
+
+        .profile-name {
+            margin-top: 20px;
+        }
+
+        .profile-name h2 {
+            font-size: 30px;
+            margin: 0 0 7px;
+        }
+
+        .profile-username {
+            color: var(--profile-muted);
+            font-size: 14px;
+        }
+
+        .artist-badge {
+            display: inline-block;
+            background: rgba(145,71,232,.17);
+            color: var(--profile-purple-light);
+            padding: 6px 11px;
+            border-radius: 20px;
+            font-size: 12px;
+            margin-top: 12px;
+        }
+
+        .profile-bio {
+            max-width: 650px;
+            color: #DDD3E8;
+            line-height: 1.7;
+            margin-top: 20px;
+            white-space: pre-wrap;
+        }
+
+        .profile-meta {
+            display: flex;
+            gap: 22px;
+            flex-wrap: wrap;
+            margin-top: 18px;
+            color: var(--profile-muted);
+            font-size: 13px;
+        }
+
+        .profile-meta a {
+            color: var(--profile-teal);
+            text-decoration: none;
+        }
+
+        .profile-stats {
+            display: flex;
+            gap: 30px;
+            margin-top: 25px;
+            padding-top: 22px;
+            border-top: 1px solid var(--profile-border);
+        }
+
+        .stat strong {
+            font-size: 19px;
+            display: block;
+        }
+
+        .stat span {
+            color: var(--profile-muted);
+            font-size: 13px;
+        }
+
+        .profile-content {
+            margin-top: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .content-card {
+            background: var(--profile-card);
+            border: 1px solid var(--profile-border);
+            border-radius: 16px;
+            padding: 23px;
+        }
+
+        .content-card h3 {
+            margin: 0 0 15px;
+            font-size: 17px;
+        }
+
+        .content-card p {
+            color: var(--profile-muted);
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .edit-section {
+            margin-top: 30px;
+            background: var(--profile-card);
+            border: 1px solid var(--profile-border);
+            border-radius: 18px;
+            padding: 28px;
+        }
+
+        .edit-section h2 {
+            margin-top: 0;
+            font-size: 21px;
+        }
+
+        .edit-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-group.full {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            font-size: 13px;
+            color: var(--profile-muted);
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 13px;
+            background: var(--profile-card-2);
+            border: 1px solid var(--profile-border);
+            border-radius: 10px;
+            color: white;
+            outline: none;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            border-color: var(--profile-purple-light);
+        }
+
+        .form-group textarea {
+            min-height: 110px;
+            resize: vertical;
+        }
+
+        .profile-picture-control {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .profile-picture-control input {
+            max-width: 250px;
+        }
+
+        .visibility-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--profile-muted);
+            font-size: 14px;
+            margin: 20px 0;
+        }
+
+        .visibility-control input {
+            accent-color: var(--profile-purple);
+            width: 17px;
+            height: 17px;
+        }
+
+        .edit-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 22px;
+            flex-wrap: wrap;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .profile-footer {
+            text-align: center;
+            color: var(--profile-muted);
+            font-size: 12px;
+            margin-top: 35px;
+        }
+
+        .profile-footer a {
+            color: var(--profile-purple-light);
+            text-decoration: none;
+        }
+
+        @media (max-width: 650px) {
+            .profile-page {
+                padding: 22px 13px 60px;
+            }
+
+            .profile-main {
+                padding: 0 18px 25px;
+            }
+
+            .profile-cover {
+                height: 145px;
+            }
+
+            .profile-avatar {
+                width: 110px;
+                height: 110px;
+                font-size: 38px;
+            }
+
+            .profile-name h2 {
+                font-size: 24px;
+            }
+
+            .profile-content,
+            .edit-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .form-group.full {
+                grid-column: auto;
+            }
+
+            .profile-stats {
+                gap: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<main class="profile-page">
+
+    <!-- PAGE HEADER -->
+
+    <header class="profile-top">
+        <a href="./index.html">← Back to Resona</a>
+        <h1>My Profile</h1>
+    </header>
+
+
+    <!-- PROFILE CARD -->
+
+    <section class="profile-card">
+
+        <div class="profile-cover"></div>
+
+        <div class="profile-main">
+
+            <div class="profile-identity">
+
+                <div class="profile-avatar-wrapper">
+
+                    <div class="profile-avatar">
+
+                        <img
+                            data-profile-avatar
+                            alt="Profile picture"
+                            hidden
+                        >
+
+                        <span id="avatarFallback">R</span>
+
+                    </div>
+
+                </div>
+
+                <div class="profile-actions">
+
+                    <button
+                        class="btn btn-primary"
+                        id="editProfileButton"
+                        type="button"
+                    >
+                        Edit Profile
+                    </button>
+
+                    <button
+                        class="btn"
+                        type="button"
+                        data-follow-user="demo_artist_001"
+                        id="followButton"
+                    >
+                        Follow
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- IDENTITY -->
+
+            <div class="profile-name">
+
+                <h2 data-profile-display="displayName">
+                    Resona Listener
+                </h2>
+
+                <div
+                    class="profile-username"
+                    data-profile-display="username"
+                >
+                    @username
+                </div>
+
+                <span
+                    class="artist-badge"
+                    id="artistBadge"
+                    hidden
+                >
+                    Resona Artist
+                </span>
+
+            </div>
+
+
+            <!-- BIO -->
+
+            <p
+                class="profile-bio"
+                data-profile-display="bio"
+            >
+                No biography added yet.
+            </p>
+
+
+            <!-- PROFILE LINKS -->
+
+            <div class="profile-meta">
+
+                <span data-profile-display="location"></span>
+
+                <a
+                    data-profile-website
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    hidden
+                >
+                    Website
+                </a>
+
+                <a
+                    data-profile-social
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    hidden
+                >
+                    Social Profile
+                </a>
+
+            </div>
+
+
+            <!-- PROFILE STATISTICS -->
+
+            <div class="profile-stats">
+
+                <div class="stat">
+                    <strong>0</strong>
+                    <span>Followers</span>
+                </div>
+
+                <div class="stat">
+                    <strong data-following-count>0</strong>
+                    <span>Following</span>
+                </div>
+
+                <div class="stat">
+                    <strong>0</strong>
+                    <span>Playlists</span>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- ADDITIONAL PROFILE INFORMATION -->
+
+    <section class="profile-content">
+
+        <div class="content-card">
+
+            <h3>About</h3>
+
+            <p>
+                Welcome to my Resona profile.
+                Discover my musical interests and activity here.
+            </p>
+
+            <p>
+                Account type:
+                <strong data-profile-account-type>listener</strong>
+            </p>
+
+        </div>
+
+
+        <div class="content-card">
+
+            <h3>Artist Information</h3>
+
+            <p>
+                Artist name:
+                <strong data-profile-display="artistName">
+                    Not provided
+                </strong>
+            </p>
+
+            <p>
+                Genre:
+                <strong data-profile-display="artistGenre">
+                    Not provided
+                </strong>
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- EDIT PROFILE -->
+
+    <section
+        class="edit-section hidden"
+        id="editProfileSection"
+    >
+
+        <h2>Edit Your Profile</h2>
+
+        <p style="color:var(--profile-muted);font-size:13px;">
+            Customize how other people see you on Resona.
+        </p>
+
+
+        <form data-profile-form id="profileForm">
+
+            <div class="edit-grid">
+
+                <div class="form-group full">
+
+                    <label>Profile Picture</label>
+
+                    <div class="profile-picture-control">
+
+                        <input
+                            type="file"
+                            accept="image/*"
+                            data-profile-avatar-upload
+                        >
+
+                        <button
+                            class="btn"
+                            type="button"
+                            data-remove-profile-avatar
+                        >
+                            Remove Picture
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="displayName">
+                        Display Name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="displayName"
+                        name="displayName"
+                        maxlength="60"
+                        placeholder="Your name"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="username">
+                        Username
+                    </label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        maxlength="30"
+                        placeholder="yourusername"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-group full">
+
+                    <label for="bio">
+                        Biography
+                    </label>
+
+                    <textarea
+                        id="bio"
+                        name="bio"
+                        maxlength="500"
+                        placeholder="Tell people about yourself..."
+                    ></textarea>
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="location">
+                        Location
+                    </label>
+
+                    <input
+                        type="text"
+                        id="location"
+                        name="location"
+                        maxlength="100"
+                        placeholder="City or country"
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="website">
+                        Website
+                    </label>
+
+                    <input
+                        type="text"
+                        id="website"
+                        name="website"
+                        placeholder="https://example.com"
+                    >
+
+                </div>
+
+
+                <div class="form-group full">
+
+                    <label for="socialLink">
+                        Social Media Link
+                    </label>
+
+                    <input
+                        type="text"
+                        id="socialLink"
+                        name="socialLink"
+                        placeholder="https://instagram.com/username"
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="artistName">
+                        Artist Name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="artistName"
+                        name="artistName"
+                        maxlength="80"
+                        placeholder="Your artist name"
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="artistGenre">
+                        Primary Music Genre
+                    </label>
+
+                    <input
+                        type="text"
+                        id="artistGenre"
+                        name="artistGenre"
+                        maxlength="60"
+                        placeholder="Afrobeats, Pop, Hip-hop..."
+                    >
+
+                </div>
+
+            </div>
+
+
+            <label class="visibility-control">
+
+                <input
+                    type="checkbox"
+                    data-profile-visibility
+                    checked
+                >
+
+                Make my profile public
+
+            </label>
+
+
+            <div class="edit-actions">
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
+                    Save Changes
+                </button>
+
+                <button
+                    type="button"
+                    class="btn"
+                    id="cancelEditButton"
+                >
+                    Cancel
+                </button>
+
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- FOOTER -->
+
+    <footer class="profile-footer">
+
+        <p>
+            Resona — Music connects us.
+        </p>
+
+        <p>
+            <a href="./settings.html">Settings</a>
+            ·
+            <a href="./account.html">Account</a>
+            ·
+            <a href="./index.html">Home</a>
+        </p>
+
+    </footer>
+
+</main>
+
+
+<!-- PROFILE JAVASCRIPT -->
+
+<script src="./js/profile.js"></script>
+
+
+<!-- PAGE INTERACTIONS -->
+
+<script>
+
+    const editButton = document.getElementById(
+        "editProfileButton"
+    );
+
+    const editSection = document.getElementById(
+        "editProfileSection"
+    );
+
+    const cancelButton = document.getElementById(
+        "cancelEditButton"
+    );
+
+    function openEditProfile() {
+        editSection.classList.remove("hidden");
+
+        editSection.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+    }
+
+    function closeEditProfile() {
+        editSection.classList.add("hidden");
+    }
+
+    editButton.addEventListener(
+        "click",
+        openEditProfile
+    );
+
+    cancelButton.addEventListener(
+        "click",
+        closeEditProfile
+    );
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const profile = window.ResonaProfile?.getProfile();
+
+        if (profile) {
+
+            if (profile.accountType === "artist") {
+                document.getElementById(
+                    "artistBadge"
+                ).hidden = false;
+            }
+
+            const fallback = document.getElementById(
+                "avatarFallback"
+            );
+
+            if (profile.avatar) {
+                fallback.style.display = "none";
+            } else if (profile.displayName) {
+                fallback.textContent =
+                    profile.displayName.charAt(0).toUpperCase();
+            }
+        }
+
+    });
+
+</script>
+
+</body>
+  </html>
