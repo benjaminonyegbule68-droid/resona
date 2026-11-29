@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#100B19">
+
+<title>Settings | Resona</title>
+
+<style>
+:root {
+    --bg: #100B19;
+    --surface: #191225;
+    --surface-2: #231832;
+    --surface-3: #30213F;
+    --border: rgba(255,255,255,.32);
+    --border-soft: rgba(255,255,255,.17);
+    --text: #FFFFFF;
+    --muted: #B8A9C9;
+    --purple: #9147E8;
+    --purple-2: #B77AFF;
+    --danger: #FF647C;
+    --success: #54D69B;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, Helvetica, sans-serif;
+    min-height: 100vh;
+}
+
+button, input, select, textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.app {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* SIDEBAR */
+
+.sidebar {
+    width: 250px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 30px 18px;
+    flex-shrink: 0;
+}
+
+.logo {
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    margin-bottom: 12px;
+}
+
+.logo span {
+    color: var(--purple-2);
+}
+
+.sidebar-subtitle {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 35px;
+}
+
+.back-link {
+    display: block;
+    padding: 12px;
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    color: var(--muted);
+    margin-bottom: 30px;
+    font-size: 13px;
+}
+
+.back-link:hover {
+    border-color: var(--purple-2);
+    color: white;
+}
+
+.nav-title {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin: 20px 10px 12px;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    padding: 13px 12px;
+    border-radius: 10px;
+    text-align: left;
+    margin-bottom: 5px;
+    font-size: 13px;
+    transition: .2s;
+}
+
+.nav-item:hover {
+    background: var(--surface-2);
+    color: white;
+}
+
+.nav-item.active {
+    background: rgba(145,71,232,.16);
+    border-color: var(--border);
+    color: white;
+}
+
+.nav-icon {
+    font-size: 17px;
+    width: 22px;
+    text-align: center;
+}
+
+/* MAIN CONTENT */
+
+.main {
+    flex: 1;
+    min-width: 0;
+    padding: 35px 45px 60px;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 35px;
+}
+
+.topbar h1 {
+    font-size: 27px;
+}
+
+.topbar p {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 7px;
+}
+
+.account-badge {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 10px 15px;
+    border-radius: 30px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.content {
+    max-width: 950px;
+}
+
+.settings-section {
+    display: none;
+    animation: appear .25s ease;
+}
+
+.settings-section.active {
+    display: block;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.section-heading {
+    margin-bottom: 25px;
+}
+
+.section-heading h2 {
+    font-size: 23px;
+    margin-bottom: 8px;
+}
+
+.section-heading p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* CARDS */
+
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 25px;
+    margin-bottom: 20px;
+}
+
+.card h3 {
+    font-size: 15px;
+    margin-bottom: 7px;
+}
+
+.card-description {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 22px;
+}
+
+/* FORM ELEMENTS */
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.field {
+    margin-bottom: 19px;
+}
+
+.field label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 9px;
+}
+
+.field input,
+.field select,
+.field textarea {
+    width: 100%;
+    padding: 13px;
+    border-radius: 9px;
+    border: 1px solid var(--border-soft);
+    background: var(--surface-2);
+    color: white;
+    outline: none;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+    border-color: var(--purple-2);
+}
+
+.field textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.field select option {
+    background: var(--surface-2);
+}
+
+.profile-avatar {
+    width: 85px;
+    height: 85px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #9147E8, #D3A9FF);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    font-weight: bold;
+    margin-bottom: 15px;
+    border: 2px solid white;
+    overflow: hidden;
+}
+
+.profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* TOGGLE ROWS */
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 17px 0;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.setting-row:last-child {
+    border-bottom: none;
+}
+
+.setting-info h4 {
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.setting-info p {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+/* TOGGLE */
+
+.toggle {
+    position: relative;
+    width: 45px;
+    height: 25px;
+    flex-shrink: 0;
+}
+
+.toggle input {
+    display: none;
+}
+
+.slider {
+    position: absolute;
+    inset: 0;
+    background: #51445E;
+    border-radius: 30px;
+    transition: .2s;
+    cursor: pointer;
+}
+
+.slider::before {
+    content: "";
+    position: absolute;
+    width: 17px;
+    height: 17px;
+    left: 4px;
+    top: 4px;
+    background: white;
+    border-radius: 50%;
+    transition: .2s;
+}
+
+.toggle input:checked + .slider {
+    background: var(--purple);
+}
+
+.toggle input:checked + .slider::before {
+    transform: translateX(20px);
+}
+
+/* THEME OPTIONS */
+
+.theme-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+.theme-option {
+    border: 2px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 15px;
+    background: var(--surface-2);
+    text-align: center;
+    color: white;
+}
+
+.theme-option.selected {
+    border-color: var(--purple-2);
+    background: rgba(145,71,232,.15);
+}
+
+.theme-preview {
+    height: 65px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+
+.theme-purple {
+    background: linear-gradient(135deg, #100B19, #9147E8);
+}
+
+.theme-dark {
+    background: linear-gradient(135deg, #050505, #424242);
+}
+
+.theme-light {
+    background: linear-gradient(135deg, #FFFFFF, #C6B5E8);
+}
+
+.theme-option span {
+    font-size: 12px;
+}
+
+/* BUTTONS */
+
+.button {
+    border: none;
+    border-radius: 9px;
+    padding: 12px 19px;
+    font-size: 12px;
+    font-weight: bold;
+    transition: .2s;
+}
+
+.primary-button {
+    background: var(--purple);
+    color: white;
+}
+
+.primary-button:hover {
+    background: var(--purple-2);
+}
+
+.secondary-button {
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    color: white;
+}
+
+.danger-button {
+    background: rgba(255,100,124,.12);
+    color: var(--danger);
+    border: 1px solid rgba(255,100,124,.4);
+}
+
+.button:hover {
+    transform: translateY(-1px);
+}
+
+.card-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+/* STATUS */
+
+.status-message {
+    display: none;
+    margin-top: 15px;
+    font-size: 12px;
+    color: var(--success);
+}
+
+.status-message.show {
+    display: block;
+}
+
+/* ACCOUNT */
+
+.account-plan {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.plan-label {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 20px;
+    background: rgba(145,71,232,.2);
+    color: var(--purple-2);
+    font-size: 11px;
+    margin-top: 10px;
+}
+
+/* FOOTER */
+
+.footer {
+    border-top: 1px solid var(--border-soft);
+    margin-top: 45px;
+    padding-top: 20px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.8;
+}
+
+/* MOBILE */
+
+@media(max-width: 850px) {
+    .sidebar {
+        width: 210px;
+    }
+
+    .main {
+        padding: 30px 25px;
+    }
+}
+
+@media(max-width: 650px) {
+    .app {
+        display: block;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 15px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+        font-size: 23px;
+        margin-bottom: 4px;
+    }
+
+    .sidebar-subtitle {
+        margin-bottom: 12px;
+    }
+
+    .back-link {
+        display: inline-block;
+        margin-bottom: 12px;
+        padding: 8px 12px;
+    }
+
+    .nav-title {
+        display: none;
+    }
+
+    .sidebar nav {
+        display: flex;
+        overflow-x: auto;
+        gap: 7px;
+        padding-bottom: 5px;
+    }
+
+    .nav-item {
+        width: auto;
+        white-space: nowrap;
+        padding: 10px;
+        margin: 0;
+        font-size: 11px;
+    }
+
+    .nav-icon {
+        width: auto;
+    }
+
+    .main {
+        padding: 25px 15px 45px;
+    }
+
+    .topbar h1 {
+        font-size: 23px;
+    }
+
+    .account-badge {
+        font-size: 10px;
+        padding: 8px;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .card {
+        padding: 19px;
+    }
+
+    .theme-options {
+        gap: 8px;
+    }
+
+    .theme-option {
+        padding: 9px;
+    }
+
+    .theme-preview {
+        height: 45px;
+    }
+
+    .setting-row {
+        gap: 10px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar">
+
+        <div class="logo">reso<span>na</span></div>
+        <div class="sidebar-subtitle">Your music. Your world.</div>
+
+        <a href="./resona.html" class="back-link">
+            ← Back to Resona
+        </a>
+
+        <div class="nav-title">Settings</div>
+
+        <nav>
+
+            <button class="nav-item active" data-section="profile">
+                <span class="nav-icon">👤</span>
+                My Profile
+            </button>
+
+            <button class="nav-item" data-section="appearance">
+                <span class="nav-icon">🎨</span>
+                Appearance
+            </button>
+
+            <button class="nav-item" data-section="playback">
+                <span class="nav-icon">🎧</span>
+                Playback
+            </button>
+
+            <button class="nav-item" data-section="privacy">
+                <span class="nav-icon">🔒</span>
+                Privacy & Security
+            </button>
+
+            <button class="nav-item" data-section="notifications">
+                <span class="nav-icon">🔔</span>
+                Notifications
+            </button>
+
+            <button class="nav-item" data-section="account">
+                <span class="nav-icon">⚙️</span>
+                Account Management
+            </button>
+
+        </nav>
+
+    </aside>
+
+
+    <!-- MAIN -->
+
+    <main class="main">
+
+        <div class="topbar">
+
+            <div>
+                <h1>Settings</h1>
+                <p>Manage your Resona experience.</p>
+            </div>
+
+            <div class="account-badge">
+                RESONA ACCOUNT
+            </div>
+
+        </div>
+
+
+        <div class="content">
+
+
+            <!-- PROFILE -->
+
+            <section class="settings-section active" id="profile">
+
+                <div class="section-heading">
+                    <h2>My Profile</h2>
+                    <p>Manage your personal information and public identity.</p>
+                </div>
+
+                <div class="card">
+
+                    <h3>Profile Information</h3>
+                    <p class="card-description">
+                        Your profile information helps people recognize you on Resona.
+                    </p>
+
+                    <div class="profile-avatar" id="avatarPreview">R</div>
+
+                    <div class="field">
+                        <label>Profile picture URL</label>
+                        <input type="url" id="profilePicture" placeholder="https://example.com/image.jpg">
+                    </div>
+
+                    <div class="form-grid">
+
+                        <div class="field">
+                            <label>Display Name</label>
+                            <input type="text" id="displayName" placeholder="Your name">
+                        </div>
+
+                        <div class="field">
+                            <label>Username</label>
+                            <input type="text" id="username" placeholder="@username">
+                        </div>
+
+                        <div class="field">
+                            <label>Email Address</label>
+                            <input type="email" id="email" placeholder="you@example.com">
+                        </div>
+
+                        <div class="field">
+                            <label>Country</label>
+                            <select id="country">
+                                <option value="">Select country</option>
+                                <option>Nigeria</option>
+                                <option>Ghana</option>
+                                <option>South Africa</option>
+                                <option>Kenya</option>
+                                <option>United States</option>
+                                <option>United Kingdom</option>
+                                <option>Canada</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <div class="field">
+                        <label>About Me</label>
+                        <textarea id="bio" placeholder="Tell the world a little about yourself..."></textarea>
+                    </div>
+
+                    <div class="card-actions">
+                        <button class="button primary-button" onclick="saveProfile()">
+                            Save Profile
+                        </button>
+                    </div>
+
+                    <div class="status-message" id="profileStatus">
+                        Profile information saved on this device.
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- APPEARANCE -->
+
+            <section class="settings-section" id="appearance">
+
+                <div class="section-heading">
+                    <h2>Appearance</h2>
+                    <p>Customize how Resona looks and feels.</p>
+                </div>
+
+                <div class="card">
+
+                    <h3>Choose Your Theme</h3>
+
+                    <p class="card-description">
+                        Select the appearance you prefer.
+                    </p>
+
+                    <div class="theme-options">
+
+                        <button class="theme-option selected" data-theme="purple">
+                            <div class="theme-preview theme-purple"></div>
+                            <span>Purple</span>
+                        </button>
+
+                        <button class="theme-option" data-theme="dark">
+                            <div class="theme-preview theme-dark"></div>
+                            <span>Dark</span>
+                        </button>
+
+                        <button class="theme-option" data-theme="light">
+                            <div class="theme-preview theme-light"></div>
+                            <span>Light</span>
+                        </button>
+
+                    </div>
+
+                    <div class="status-message" id="themeStatus">
+                        Theme preference saved.
+                    </div>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>Display Preferences</h3>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Show animated artwork</h4>
+                            <p>Allow supported animated album artwork.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="animatedArtwork" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Compact interface</h4>
+                            <p>Use a more compact display where supported.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="compactInterface">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <button class="button primary-button" onclick="savePreferences('appearance')">
+                        Save Preferences
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- PLAYBACK -->
+
+            <section class="settings-section" id="playback">
+
+                <div class="section-heading">
+                    <h2>Playback</h2>
+                    <p>Control your music listening experience.</p>
+                </div>
+
+                <div class="card">
+
+                    <h3>Audio Preferences</h3>
+                    <p class="card-description">
+                        Choose your preferred playback settings.
+                    </p>
+
+                    <div class="field">
+                        <label>Streaming Quality</label>
+                        <select id="audioQuality">
+                            <option value="automatic">Automatic</option>
+                            <option value="low">Low</option>
+                            <option value="normal">Normal</option>
+                            <option value="high">High</option>
+                            <option value="lossless">Lossless (if supported)</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label>Default Volume</label>
+                        <input type="range" id="defaultVolume" min="0" max="100" value="70">
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Autoplay</h4>
+                            <p>Continue playing recommended music when a track ends.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="autoplay" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Crossfade</h4>
+                            <p>Gradually transition between songs when supported.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="crossfade">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Remember last playback position</h4>
+                            <p>Resume tracks from where you stopped, when supported.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="rememberPosition" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <button class="button primary-button" onclick="savePreferences('playback')">
+                        Save Playback Settings
+                    </button>
+
+                    <div class="status-message" id="playbackStatus">
+                        Playback preferences saved on this device.
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- PRIVACY -->
+
+            <section class="settings-section" id="privacy">
+
+                <div class="section-heading">
+                    <h2>Privacy & Security</h2>
+                    <p>Manage your privacy and protect your account.</p>
+                </div>
+
+                <div class="card">
+
+                    <h3>Privacy Preferences</h3>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Public Profile</h4>
+                            <p>Allow other users to view your profile.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="publicProfile" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Show Listening Activity</h4>
+                            <p>Allow others to see what you're listening to.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="listeningActivity" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Personalized Recommendations</h4>
+                            <p>Use your listening activity to improve recommendations.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="personalizedRecommendations" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <button class="button primary-button" onclick="savePreferences('privacy')">
+                        Save Privacy Settings
+                    </button>
+
+                    <div class="status-message" id="privacyStatus">
+                        Privacy preferences saved on this device.
+                    </div>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>Password & Security</h3>
+
+                    <p class="card-description">
+                        Account security features will be connected to Resona's authentication backend.
+                    </p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Change Password</h4>
+                            <p>Update your account password securely.</p>
+                        </div>
+
+                        <button class="button secondary-button" onclick="backendNotice()">
+                            Manage
+                        </button>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Active Sessions</h4>
+                            <p>View devices currently signed into your account.</p>
+                        </div>
+
+                        <button class="button secondary-button" onclick="backendNotice()">
+                            View Sessions
+                        </button>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- NOTIFICATIONS -->
+
+            <section class="settings-section" id="notifications">
+
+                <div class="section-heading">
+                    <h2>Notifications</h2>
+                    <p>Choose which updates you want to receive.</p>
+                </div>
+
+                <div class="card">
+
+                    <h3>Notification Preferences</h3>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>New Music Releases</h4>
+                            <p>Updates when artists you follow release new music.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="newReleases" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Artist Updates</h4>
+                            <p>Announcements and updates from artists you follow.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="artistUpdates" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Playlist Recommendations</h4>
+                            <p>Receive recommendations for playlists and music.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="playlistUpdates">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Platform Announcements</h4>
+                            <p>Important Resona news and updates.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="platformAnnouncements" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Email Notifications</h4>
+                            <p>Receive supported notifications through email.</p>
+                        </div>
+
+                        <label class="toggle">
+                            <input type="checkbox" id="emailNotifications" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <button class="button primary-button" onclick="savePreferences('notifications')">
+                        Save Notification Settings
+                    </button>
+
+                    <div class="status-message" id="notificationsStatus">
+                        Notification preferences saved on this device.
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- ACCOUNT MANAGEMENT -->
+
+            <section class="settings-section" id="account">
+
+                <div class="section-heading">
+                    <h2>Account Management</h2>
+                    <p>Manage your Resona account and artist capabilities.</p>
+                </div>
+
+                <div class="card">
+
+                    <h3>Your Account</h3>
+
+                    <div class="account-plan">
+                        <div>
+                            <p style="color:var(--muted);font-size:12px;">
+                                Current account type
+                            </p>
+
+                            <h2 style="margin-top:8px;">Listener Account</h2>
+
+                            <span class="plan-label">
+                                STANDARD ACCOUNT
+                            </span>
+                        </div>
+
+                        <div style="font-size:35px;">🎵</div>
+                    </div>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>Become an Artist</h3>
+
+                    <p class="card-description">
+                        Want to release your music on Resona? Artist capabilities
+                        will allow you to manage your artist profile, upload music,
+                        publish releases and manage your catalog.
+                    </p>
+
+                    <button class="button primary-button" onclick="backendNotice()">
+                        Explore Artist Account
+                    </button>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>Account Data</h3>
+
+                    <p class="card-description">
+                        Your account data and account-management tools will be
+                        connected to Resona's backend.
+                    </p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Download My Data</h4>
+                            <p>Request a copy of your account information.</p>
+                        </div>
+
+                        <button class="button secondary-button" onclick="backendNotice()">
+                            Request
+                        </button>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <h4>Delete Account</h4>
+                            <p>Permanently request deletion of your account and associated data.</p>
+                        </div>
+
+                        <button class="button danger-button" onclick="backendNotice()">
+                            Manage
+                        </button>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+        </div>
+
+
+        <footer class="footer">
+            <div>Resona — Your music. Your world.</div>
+            <div>Settings are currently stored locally where supported.</div>
+            <div>© Resona. All rights reserved.</div>
+        </footer>
+
+    </main>
+
+</div>
+
+
+<script>
+
+/* SECTION NAVIGATION */
+
+const navButtons = document.querySelectorAll(".nav-item");
+const sections = document.querySelectorAll(".settings-section");
+
+navButtons.forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        const target = button.dataset.section;
+
+        navButtons.forEach(item => item.classList.remove("active"));
+        sections.forEach(section => section.classList.remove("active"));
+
+        button.classList.add("active");
+
+        document.getElementById(target).classList.add("active");
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
+        });
+
+    });
+
+});
+
+
+/* LOCAL STORAGE HELPERS */
+
+const STORAGE_KEY = "resona_settings_v1";
+
+function getSettings() {
+
+    try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+    } catch {
+        return {};
+    }
+
+}
+
+function saveSettings(data) {
+
+    const current = getSettings();
+
+    const updated = {
+        ...current,
+        ...data
+    };
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+
+}
+
+
+/* PROFILE */
+
+const profileFields = [
+    "displayName",
+    "username",
+    "email",
+    "country",
+    "bio",
+    "profilePicture"
+];
+
+function saveProfile() {
+
+    const data = {};
+
+    profileFields.forEach(id => {
+        data[id] = document.getElementById(id).value.trim();
+    });
+
+    saveSettings({
+        profile: data
+    });
+
+    updateAvatar();
+
+    showStatus("profileStatus");
+
+}
+
+function updateAvatar() {
+
+    const picture = document.getElementById("profilePicture").value.trim();
+    const name = document.getElementById("displayName").value.trim();
+
+    const avatar = document.getElementById("avatarPreview");
+
+    if (picture) {
+
+        avatar.innerHTML = "";
+
+        const img = document.createElement("img");
+        img.src = picture;
+        img.alt = "Profile picture";
+
+        img.onerror = () => {
+            avatar.textContent = name ? name.charAt(0).toUpperCase() : "R";
+        };
+
+        avatar.appendChild(img);
+
+    } else {
+
+        avatar.textContent = name ? name.charAt(0).toUpperCase() : "R";
+
+    }
+
+}
+
+
+/* THEME SELECTION */
+
+const themeButtons = document.querySelectorAll(".theme-option");
+
+themeButtons.forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        themeButtons.forEach(item => item.classList.remove("selected"));
+
+        button.classList.add("selected");
+
+        const theme = button.dataset.theme;
+
+        saveSettings({
+            appearance: {
+                ...getSettings().appearance,
+                theme
+            }
+        });
+
+        showStatus("themeStatus");
+
+    });
+
+});
+
+
+/* SAVE PREFERENCES */
+
+function savePreferences(category) {
+
+    const fields = {
+
+        appearance: [
+            "animatedArtwork",
+            "compactInterface"
+        ],
+
+        playback: [
+            "audioQuality",
+            "defaultVolume",
+            "autoplay",
+            "crossfade",
+            "rememberPosition"
+        ],
+
+        privacy: [
+            "publicProfile",
+            "listeningActivity",
+            "personalizedRecommendations"
+        ],
+
+        notifications: [
+            "newReleases",
+            "artistUpdates",
+            "playlistUpdates",
+            "platformAnnouncements",
+            "emailNotifications"
+        ]
+
+    };
+
+    const data = {};
+
+    fields[category].forEach(id => {
+
+        const element = document.getElementById(id);
+
+        if (element.type === "checkbox") {
+            data[id] = element.checked;
+        } else {
+            data[id] = element.value;
+        }
+
+    });
+
+    saveSettings({
+        [category]: {
+            ...getSettings()[category],
+            ...data
+        }
+    });
+
+    showStatus(category + "Status");
+
+}
+
+
+/* STATUS MESSAGE */
+
+function showStatus(id) {
+
+    const message = document.getElementById(id);
+
+    if (!message) return;
+
+    message.classList.add("show");
+
+    setTimeout(() => {
+        message.classList.remove("show");
+    }, 3000);
+
+}
+
+
+/* BACKEND PLACEHOLDER */
+
+function backendNotice() {
+
+    alert(
+        "This feature requires integration with Resona's account backend. It is not active yet."
+    );
+
+}
+
+
+/* LOAD SAVED SETTINGS */
+
+function loadSettings() {
+
+    const settings = getSettings();
+
+    if (settings.profile) {
+
+        profileFields.forEach(id => {
+
+            if (settings.profile[id] !== undefined) {
+                document.getElementById(id).value = settings.profile[id];
+            }
+
+        });
+
+        updateAvatar();
+
+    }
+
+    const categories = [
+        "appearance",
+        "playback",
+        "privacy",
+        "notifications"
+    ];
+
+    categories.forEach(category => {
+
+        if (!settings[category]) return;
+
+        Object.entries(settings[category]).forEach(([id, value]) => {
+
+            const element = document.getElementById(id);
+
+            if (element) {
+
+                if (element.type === "checkbox") {
+                    element.checked = value;
+                } else {
+                    element.value = value;
+                }
+
+            }
+
+        });
+
+    });
+
+    if (settings.appearance?.theme) {
+
+        themeButtons.forEach(button => {
+
+            button.classList.toggle(
+                "selected",
+                button.dataset.theme === settings.appearance.theme
+            );
+
+        });
+
+    }
+
+}
+
+loadSettings();
+
+</script>
+
+</body>
+  </html>
