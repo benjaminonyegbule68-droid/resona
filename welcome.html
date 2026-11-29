@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Welcome to Resona</title>
+
+    <meta name="description" content="Discover and experience music from around the world with Resona.">
+
+    <meta name="theme-color" content="#09090B">
+
+    <link rel="stylesheet" href="./css/shared.css">
+
+    <style>
+
+        :root {
+            --background: #09090B;
+            --surface: #111114;
+            --border: #25252B;
+            --text: #F5F5F7;
+            --muted: #92929B;
+            --purple: #A879E8;
+            --teal: #54CFC0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background: var(--background);
+            color: var(--text);
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        /* MAIN LAYOUT */
+
+        .page {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* HEADER */
+
+        .header {
+            height: 85px;
+            padding: 0 8%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(255,255,255,.055);
+        }
+
+        .logo {
+            font-size: 27px;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+        }
+
+        .logo span {
+            color: var(--purple);
+        }
+
+        .header-label {
+            color: var(--muted);
+            font-size: 11px;
+            letter-spacing: 2px;
+        }
+
+        /* HERO */
+
+        .main {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 70px 25px;
+        }
+
+        .hero {
+            width: 100%;
+            max-width: 760px;
+            text-align: center;
+        }
+
+        .eyebrow {
+            color: var(--purple);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 30px;
+        }
+
+        .hero h1 {
+            font-size: clamp(48px, 8vw, 88px);
+            line-height: 1.08;
+            letter-spacing: -5px;
+            font-weight: 700;
+            margin-bottom: 25px;
+        }
+
+        .hero h1 span {
+            color: var(--purple);
+        }
+
+        .description {
+            max-width: 490px;
+            margin: 0 auto;
+            color: var(--muted);
+            font-size: 15px;
+            line-height: 1.9;
+        }
+
+        /* SIMPLE DECORATIVE DETAIL */
+
+        .divider {
+            width: 42px;
+            height: 1px;
+            background: var(--border);
+            margin: 35px auto;
+        }
+
+        /* BUTTONS */
+
+        .actions {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 13px;
+            flex-wrap: wrap;
+        }
+
+        .button {
+            min-width: 175px;
+            padding: 16px 24px;
+            border-radius: 7px;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background .2s, border-color .2s;
+        }
+
+        .signup {
+            background: var(--text);
+            color: #111114;
+            border: 1px solid var(--text);
+        }
+
+        .signup:hover {
+            background: #DCDCE1;
+            border-color: #DCDCE1;
+        }
+
+        .login {
+            background: transparent;
+            border: 1px solid #35353C;
+            color: var(--text);
+        }
+
+        .login:hover {
+            border-color: var(--purple);
+        }
+
+        /* SMALL INFORMATION */
+
+        .terms {
+            max-width: 390px;
+            margin: 25px auto 0;
+            font-size: 11px;
+            line-height: 1.8;
+            color: #696971;
+        }
+
+        .terms a {
+            color: #A9A9B2;
+        }
+
+        .terms a:hover {
+            color: var(--purple);
+        }
+
+        /* BOTTOM BRAND DETAIL */
+
+        .bottom-detail {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 9px;
+            margin-top: 75px;
+            color: #64646C;
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+
+        .bottom-detail span {
+            width: 4px;
+            height: 4px;
+            background: var(--teal);
+            border-radius: 50%;
+        }
+
+        /* FOOTER */
+
+        .footer {
+            min-height: 75px;
+            padding: 20px 8%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            border-top: 1px solid rgba(255,255,255,.055);
+        }
+
+        .footer p {
+            color: #696971;
+            font-size: 11px;
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 22px;
+        }
+
+        .footer-links a {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .footer-links a:hover {
+            color: var(--text);
+        }
+
+        /* MOBILE */
+
+        @media (max-width: 600px) {
+
+            .header {
+                height: 72px;
+                padding: 0 6%;
+            }
+
+            .logo {
+                font-size: 24px;
+            }
+
+            .header-label {
+                font-size: 9px;
+                letter-spacing: 1px;
+            }
+
+            .main {
+                padding: 55px 23px;
+            }
+
+            .hero h1 {
+                letter-spacing: -3px;
+                font-size: clamp(45px, 12vw, 66px);
+            }
+
+            .description {
+                font-size: 14px;
+            }
+
+            .actions {
+                flex-direction: column;
+            }
+
+            .button {
+                width: 100%;
+                max-width: 320px;
+            }
+
+            .bottom-detail {
+                margin-top: 60px;
+            }
+
+            .footer {
+                justify-content: center;
+                text-align: center;
+                padding: 23px;
+            }
+
+            .footer-links {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                transition: none !important;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="page">
+
+    <!-- HEADER -->
+
+    <header class="header">
+
+        <a href="./welcome.html" class="logo">
+            resona<span>.</span>
+        </a>
+
+        <div class="header-label">
+            MUSIC WITHOUT BOUNDARIES
+        </div>
+
+    </header>
+
+
+    <!-- MAIN CONTENT -->
+
+    <main class="main">
+
+        <section class="hero">
+
+            <div class="eyebrow">
+                A WORLD OF MUSIC AWAITS
+            </div>
+
+
+            <h1>
+                Your Music.<br>
+                Your <span>World.</span>
+            </h1>
+
+
+            <p class="description">
+
+                Discover music beyond boundaries.
+
+                Explore new artists, find sounds that move you
+                and experience music from every corner
+                of the world.
+
+                Welcome to Resona.
+
+            </p>
+
+
+            <div class="divider"></div>
+
+
+            <!-- AUTHENTICATION -->
+
+            <div class="actions">
+
+                <a
+                    href="./signup.html"
+                    class="button signup"
+                >
+                    Create Account
+                </a>
+
+
+                <a
+                    href="./login.html"
+                    class="button login"
+                >
+                    Sign In
+                </a>
+
+            </div>
+
+
+            <p class="terms">
+
+                By creating an account, you agree to Resona's
+
+                <a href="./terms.html">
+                    Terms of Service
+                </a>
+
+                and
+
+                <a href="./privacy.html">
+                    Privacy Policy
+                </a>.
+
+            </p>
+
+
+            <div class="bottom-detail">
+
+                <span></span>
+
+                MUSIC CONNECTS US
+
+                <span></span>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- FOOTER -->
+
+    <footer class="footer">
+
+        <p>
+            © 2026 Resona. All rights reserved.
+        </p>
+
+
+        <div class="footer-links">
+
+            <a href="./terms.html">
+                Terms
+            </a>
+
+            <a href="./privacy.html">
+                Privacy
+            </a>
+
+            <a href="mailto:support@resona.com">
+                Support
+            </a>
+
+        </div>
+
+    </footer>
+
+</div>
+
+</body>
+</html>
