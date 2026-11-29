@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Account | Resona</title>
+
+    <meta name="description" content="Manage your Resona account, preferences and artist features.">
+
+    <style>
+        :root {
+            --bg: #100B19;
+            --surface: #191225;
+            --surface2: #231832;
+            --surface3: #30213F;
+            --border: rgba(255,255,255,.22);
+            --text: #FFFFFF;
+            --muted: #B8A9C9;
+            --purple: #9147E8;
+            --purple-light: #B77AFF;
+            --teal: #38D6C5;
+            --danger: #FF7777;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, Helvetica, sans-serif;
+            min-height: 100vh;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        button {
+            font-family: inherit;
+        }
+
+        /* HEADER */
+
+        .topbar {
+            height: 75px;
+            padding: 0 5%;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(16,11,25,.95);
+        }
+
+        .logo {
+            font-size: 27px;
+            font-weight: 800;
+            letter-spacing: -1px;
+        }
+
+        .logo span {
+            color: var(--purple-light);
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 22px;
+        }
+
+        .back-link {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .back-link:hover {
+            color: var(--teal);
+        }
+
+        .avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--purple), #4B2B75);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        /* LAYOUT */
+
+        .layout {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            min-height: calc(100vh - 75px);
+        }
+
+        /* SIDEBAR */
+
+        .sidebar {
+            border-right: 1px solid var(--border);
+            padding: 32px 20px;
+            background: var(--surface);
+        }
+
+        .sidebar-title {
+            color: var(--muted);
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            font-weight: bold;
+            margin: 20px 12px 13px;
+        }
+
+        .sidebar-title:first-child {
+            margin-top: 0;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 13px 14px;
+            border-radius: 10px;
+            margin-bottom: 5px;
+            font-size: 13px;
+            color: var(--muted);
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: .2s;
+            width: 100%;
+            background: transparent;
+            text-align: left;
+        }
+
+        .nav-item:hover {
+            background: var(--surface2);
+            color: white;
+        }
+
+        .nav-item.active {
+            background: rgba(145,71,232,.15);
+            border-color: rgba(183,122,255,.35);
+            color: white;
+        }
+
+        .nav-icon {
+            font-size: 17px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .artist-nav {
+            color: var(--teal);
+        }
+
+        .sidebar-bottom {
+            margin-top: 45px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface2);
+        }
+
+        .sidebar-bottom p {
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.6;
+            margin-bottom: 12px;
+        }
+
+        .sidebar-bottom a {
+            color: var(--teal);
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        /* MAIN CONTENT */
+
+        .content {
+            padding: 40px 5%;
+            max-width: 1150px;
+            width: 100%;
+        }
+
+        .page-heading {
+            margin-bottom: 30px;
+        }
+
+        .page-heading h1 {
+            font-size: 29px;
+            margin-bottom: 9px;
+        }
+
+        .page-heading p {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* PROFILE */
+
+        .profile-card {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 25px;
+            background:
+                linear-gradient(110deg, rgba(145,71,232,.20), rgba(56,214,197,.06)),
+                var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 17px;
+            margin-bottom: 25px;
+        }
+
+        .large-avatar {
+            width: 75px;
+            height: 75px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--purple), #4B2B75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .profile-info {
+            flex: 1;
+        }
+
+        .profile-info h2 {
+            font-size: 20px;
+            margin-bottom: 7px;
+        }
+
+        .profile-info p {
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .account-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: rgba(145,71,232,.18);
+            border: 1px solid rgba(183,122,255,.3);
+            color: var(--purple-light);
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .profile-edit {
+            padding: 10px 17px;
+            background: var(--surface3);
+            border: 1px solid var(--border);
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* CARDS */
+
+        .section-heading {
+            font-size: 17px;
+            margin: 32px 0 16px;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0,1fr));
+            gap: 15px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            padding: 21px;
+            transition: .2s;
+        }
+
+        .card:hover {
+            border-color: rgba(183,122,255,.55);
+            transform: translateY(-2px);
+        }
+
+        .card-icon {
+            font-size: 22px;
+            margin-bottom: 14px;
+        }
+
+        .card h3 {
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .card p {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .card-action {
+            display: inline-block;
+            margin-top: 15px;
+            color: var(--teal);
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        /* ARTIST CARD */
+
+        .artist-card {
+            background:
+                linear-gradient(120deg, rgba(145,71,232,.19), rgba(56,214,197,.08)),
+                var(--surface);
+            border: 1px solid rgba(183,122,255,.35);
+            border-radius: 15px;
+            padding: 25px;
+            margin-top: 18px;
+        }
+
+        .artist-card h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .artist-card p {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.7;
+            max-width: 650px;
+        }
+
+        .artist-button {
+            display: inline-block;
+            margin-top: 18px;
+            padding: 12px 19px;
+            background: linear-gradient(110deg, var(--purple), #7135C8);
+            border-radius: 9px;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+        }
+
+        /* SETTINGS PANELS */
+
+        .panel {
+            display: none;
+        }
+
+        .panel.active {
+            display: block;
+            animation: fadeIn .2s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .settings-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            padding: 23px;
+            margin-bottom: 15px;
+        }
+
+        .settings-card h3 {
+            font-size: 15px;
+            margin-bottom: 8px;
+        }
+
+        .settings-card > p {
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.7;
+            margin-bottom: 17px;
+        }
+
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 16px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .setting-row strong {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 5px;
+        }
+
+        .setting-row small {
+            display: block;
+            font-size: 11px;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .setting-button {
+            padding: 9px 13px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: white;
+            background: var(--surface2);
+            cursor: pointer;
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .danger-button {
+            border-color: rgba(255,119,119,.4);
+            color: var(--danger);
+        }
+
+        .status {
+            font-size: 11px;
+            color: var(--teal);
+        }
+
+        .notice {
+            background: rgba(56,214,197,.07);
+            border: 1px solid rgba(56,214,197,.25);
+            padding: 14px;
+            border-radius: 9px;
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.7;
+            margin-bottom: 18px;
+        }
+
+        /* MOBILE */
+
+        @media(max-width: 850px) {
+
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                padding: 13px;
+                overflow-x: auto;
+            }
+
+            .sidebar-title,
+            .sidebar-bottom {
+                display: none;
+            }
+
+            .sidebar nav {
+                display: flex;
+                gap: 7px;
+                width: max-content;
+            }
+
+            .nav-item {
+                width: auto;
+                margin: 0;
+                padding: 11px 13px;
+                white-space: nowrap;
+            }
+
+            .content {
+                padding: 28px 5%;
+            }
+        }
+
+        @media(max-width: 550px) {
+
+            .topbar {
+                padding: 0 18px;
+            }
+
+            .back-link {
+                display: none;
+            }
+
+            .content {
+                padding: 25px 17px;
+            }
+
+            .page-heading h1 {
+                font-size: 25px;
+            }
+
+            .profile-card {
+                padding: 18px;
+                flex-wrap: wrap;
+            }
+
+            .large-avatar {
+                width: 58px;
+                height: 58px;
+                font-size: 22px;
+            }
+
+            .profile-info h2 {
+                font-size: 17px;
+            }
+
+            .profile-edit {
+                width: 100%;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .setting-row {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .setting-button {
+                width: 100%;
+            }
+        }
+
+    </style>
+</head>
+
+
+<body>
+
+
+    <!-- HEADER -->
+
+    <header class="topbar">
+
+        <a href="./index.html" class="logo">
+            resona<span>.</span>
+        </a>
+
+        <div class="header-right">
+
+            <a href="./index.html" class="back-link">
+                ← Back to Resona
+            </a>
+
+            <div class="avatar" id="headerAvatar">R</div>
+
+        </div>
+
+    </header>
+
+
+
+    <div class="layout">
+
+
+        <!-- SIDEBAR -->
+
+        <aside class="sidebar">
+
+            <nav>
+
+                <div class="sidebar-title">ACCOUNT</div>
+
+                <button class="nav-item active" data-panel="overview">
+                    <span class="nav-icon">◈</span>
+                    Overview
+                </button>
+
+                <button class="nav-item" data-panel="personal">
+                    <span class="nav-icon">♙</span>
+                    Personal Information
+                </button>
+
+                <button class="nav-item" data-panel="preferences">
+                    <span class="nav-icon">♫</span>
+                    Preferences
+                </button>
+
+                <button class="nav-item" data-panel="security">
+                    <span class="nav-icon">♧</span>
+                    Security
+                </button>
+
+                <button class="nav-item" data-panel="privacy">
+                    <span class="nav-icon">◉</span>
+                    Privacy
+                </button>
+
+                <div class="sidebar-title">ARTIST</div>
+
+                <button class="nav-item artist-nav" data-panel="artist">
+                    <span class="nav-icon">🎤</span>
+                    Artist Account
+                </button>
+
+                <div class="sidebar-title">OTHER</div>
+
+                <button class="nav-item" data-panel="management">
+                    <span class="nav-icon">⚙</span>
+                    Account Management
+                </button>
+
+            </nav>
+
+
+            <div class="sidebar-bottom">
+
+                <p>
+                    Need assistance with your Resona account?
+                </p>
+
+                <a href="mailto:support@resona.com">
+                    Contact Support →
+                </a>
+
+            </div>
+
+        </aside>
+
+
+
+        <!-- MAIN CONTENT -->
+
+        <main class="content">
+
+
+            <!-- OVERVIEW -->
+
+            <section class="panel active" id="overview">
+
+                <div class="page-heading">
+
+                    <h1>Account Overview</h1>
+
+                    <p>
+                        Manage your identity and everything connected
+                        to your Resona experience.
+                    </p>
+
+                </div>
+
+
+                <div class="profile-card">
+
+                    <div class="large-avatar" id="profileAvatar">
+                        R
+                    </div>
+
+                    <div class="profile-info">
+
+                        <h2 id="profileName">
+                            Resona Member
+                        </h2>
+
+                        <p id="profileEmail">
+                            Account information will appear here.
+                        </p>
+
+                        <span class="account-badge" id="accountBadge">
+                            ACCOUNT NOT CONNECTED
+                        </span>
+
+                    </div>
+
+                    <button class="profile-edit" data-open="personal">
+                        Manage Profile
+                    </button>
+
+                </div>
+
+
+                <div class="notice">
+                    Your account dashboard is currently in preview mode.
+                    Connect Resona authentication to load your real
+                    account information and activate account management.
+                </div>
+
+
+                <h2 class="section-heading">Your Resona</h2>
+
+
+                <div class="card-grid">
+
+
+                    <div class="card">
+
+                        <div class="card-icon">🎧</div>
+
+                        <h3>Listening Experience</h3>
+
+                        <p>
+                            Manage your listening preferences and
+                            customize how you experience music.
+                        </p>
+
+                        <a href="./settings.html" class="card-action">
+                            Open Settings →
+                        </a>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <div class="card-icon">♫</div>
+
+                        <h3>Your Library</h3>
+
+                        <p>
+                            Access your streamed music, downloads
+                            and personal playlists.
+                        </p>
+
+                        <a href="./index.html" class="card-action">
+                            Return to Resona →
+                        </a>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <div class="card-icon">🔐</div>
+
+                        <h3>Account Security</h3>
+
+                        <p>
+                            Manage password, account protection
+                            and login security.
+                        </p>
+
+                        <a href="#" class="card-action" data-open="security">
+                            Security Settings →
+                        </a>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <div class="card-icon">⚙</div>
+
+                        <h3>Account Preferences</h3>
+
+                        <p>
+                            Manage personal details and
+                            account preferences.
+                        </p>
+
+                        <a href="#" class="card-action" data-open="personal">
+                            Manage Account →
+                        </a>
+
+                    </div>
+
+
+                </div>
+
+
+                <h2 class="section-heading">Artist Features</h2>
+
+
+                <div class="artist-card">
+
+                    <h3>Take your music further.</h3>
+
+                    <p>
+                        Are you a musician? Resona gives artists
+                        access to a dedicated workspace for managing
+                        music, releases, audience analytics and earnings.
+
+                        You can enjoy music as a regular listener
+                        while managing your artist career.
+                    </p>
+
+                    <button class="artist-button" data-open="artist">
+                        Explore Artist Features →
+                    </button>
+
+                </div>
+
+            </section>
+
+
+
+            <!-- PERSONAL INFORMATION -->
+
+            <section class="panel" id="personal">
+
+                <div class="page-heading">
+
+                    <h1>Personal Information</h1>
+
+                    <p>
+                        Manage the personal details associated
+                        with your Resona account.
+                    </p>
+
+                </div>
+
+
+                <div class="settings-card">
+
+                    <h3>Profile Information</h3>
+
+                    <p>
+                        These fields will be connected to your
+                        authenticated account.
+                    </p>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Full Name</strong>
+                            <small id="personalName">Not connected</small>
+                        </div>
+
+                        <span class="status">Backend required</span>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Email Address</strong>
+                            <small id="personalEmail">Not connected</small>
+                        </div>
+
+                        <span class="status">Backend required</span>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Account Type</strong>
+                            <small>Listener / Artist</small>
+                        </div>
+
+                        <span class="status">Backend required</span>
+
+                    </div>
+
+                </div>
+
+
+                <div class="settings-card">
+
+                    <h3>Profile Picture</h3>
+
+                    <p>
+                        Add or change your profile picture.
+                    </p>
+
+                    <button class="setting-button" data-message="Profile picture uploads will be connected to Resona storage.">
+                        Change Picture
+                    </button>
+
+                </div>
+
+            </section>
+
+
+
+            <!-- PREFERENCES -->
+
+            <section class="panel" id="preferences">
+
+                <div class="page-heading">
+
+                    <h1>Preferences</h1>
+
+                    <p>
+                        Customize your Resona experience.
+                    </p>
+
+                </div>
+
+
+                <div class="settings-card">
+
+                    <h3>Music Preferences</h3>
+
+                    <p>
+                        Control how Resona presents music and
+                        recommendations to you.
+                    </p>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Preferred Language</strong>
+                            <small>Choose your preferred interface language.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Language preferences will be available when account settings are connected.">
+                            Configure
+                        </button>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Music Recommendations</strong>
+                            <small>Manage personalized music discovery.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Recommendation preferences will be connected later.">
+                            Configure
+                        </button>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Explicit Content</strong>
+                            <small>Manage content preferences.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Content preferences will be connected later.">
+                            Configure
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+
+            <!-- SECURITY -->
+
+            <section class="panel" id="security">
+
+                <div class="page-heading">
+
+                    <h1>Security</h1>
+
+                    <p>
+                        Protect your Resona account.
+                    </p>
+
+                </div>
+
+
+                <div class="settings-card">
+
+                    <h3>Password and Authentication</h3>
+
+                    <p>
+                        Account security controls will be managed
+                        through Resona authentication.
+                    </p>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Change Password</strong>
+                            <small>Update your account password.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Password changes require connected authentication.">
+                            Change Password
+                        </button>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Two-Factor Authentication</strong>
+                            <small>Add an additional layer of protection.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Two-factor authentication is not yet implemented.">
+                            Configure
+                        </button>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Active Sessions</strong>
+                            <small>Review devices signed into your account.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Session management requires backend authentication.">
+                            View Sessions
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+
+            <!-- PRIVACY -->
+
+            <section class="panel" id="privacy">
+
+                <div class="page-heading">
+
+                    <h1>Privacy</h1>
+
+                    <p>
+                        Control your privacy and account visibility.
+                    </p>
+
+                </div>
+
+
+                <div class="settings-card">
+
+                    <h3>Privacy Controls</h3>
+
+                    <p>
+                        Manage how your Resona information
+                        is used and displayed.
+                    </p>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Listening Activity</strong>
+                            <small>Control the visibility of your listening activity.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Listening activity privacy will be implemented later.">
+                            Configure
+                        </button>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Profile Visibility</strong>
+                            <small>Manage public profile visibility.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Profile visibility controls will be connected later.">
+                            Configure
+                        </button>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Data Export</strong>
+                            <small>Request a copy of your account information.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Data export will be available after backend implementation.">
+                            Request Data
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+
+            <!-- ARTIST -->
+
+            <section class="panel" id="artist">
+
+                <div class="page-heading">
+
+                    <h1>Artist Account</h1>
+
+                    <p>
+                        Everything you need to manage your music career
+                        on Resona.
+                    </p>
+
+                </div>
+
+
+                <div class="artist-card">
+
+                    <h3>Welcome to the artist side of Resona.</h3>
+
+                    <p>
+                        Artist accounts include all regular listener
+                        features, alongside a dedicated Artist Studio
+                        for uploading music, managing releases,
+                        viewing analytics and tracking earnings.
+                    </p>
+
+                    <button class="artist-button" data-message="Artist registration and activation will be connected to Resona authentication.">
+                        Become an Artist
+                    </button>
+
+                </div>
+
+
+                <h2 class="section-heading">Artist Studio Features</h2>
+
+
+                <div class="card-grid">
+
+
+                    <div class="card">
+
+                        <div class="card-icon">🎵</div>
+
+                        <h3>Music Management</h3>
+
+                        <p>
+                            Upload songs, organize releases
+                            and manage your catalogue.
+                        </p>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <div class="card-icon">📊</div>
+
+                        <h3>Analytics</h3>
+
+                        <p>
+                            Understand streams, listeners
+                            and music performance.
+                        </p>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <div class="card-icon">💰</div>
+
+                        <h3>Earnings</h3>
+
+                        <p>
+                            Monitor your music revenue
+                            and available balances.
+                        </p>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <div class="card-icon">🌍</div>
+
+                        <h3>Artist Profile</h3>
+
+                        <p>
+                            Build your public identity
+                            and connect with listeners.
+                        </p>
+
+                    </div>
+
+
+                </div>
+
+            </section>
+
+
+
+            <!-- ACCOUNT MANAGEMENT -->
+
+            <section class="panel" id="management">
+
+                <div class="page-heading">
+
+                    <h1>Account Management</h1>
+
+                    <p>
+                        Manage the overall status of your Resona account.
+                    </p>
+
+                </div>
+
+
+                <div class="settings-card">
+
+                    <h3>Account Information</h3>
+
+                    <p>
+                        Important account management actions.
+                    </p>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Account Status</strong>
+                            <small>Authentication has not been connected.</small>
+                        </div>
+
+                        <span class="status">Preview Mode</span>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Sign Out</strong>
+                            <small>End your current authenticated session.</small>
+                        </div>
+
+                        <button class="setting-button" data-message="Sign out will become available when authentication is connected.">
+                            Sign Out
+                        </button>
+
+                    </div>
+
+
+                    <div class="setting-row">
+
+                        <div>
+                            <strong>Delete Account</strong>
+                            <small>Permanently request account deletion.</small>
+                        </div>
+
+                        <button class="setting-button danger-button" data-message="Account deletion will require backend verification and a secure confirmation process.">
+                            Delete Account
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <div id="feedback" class="notice" style="display:none;"></div>
+
+
+        </main>
+
+    </div>
+
+
+
+    <script>
+
+        // ACCOUNT NAVIGATION
+
+        const navItems = document.querySelectorAll(".nav-item");
+
+        const panels = document.querySelectorAll(".panel");
+
+
+        function openPanel(panelId) {
+
+            const target = document.getElementById(panelId);
+
+            if (!target) return;
+
+            panels.forEach(panel => {
+                panel.classList.remove("active");
+            });
+
+            navItems.forEach(item => {
+                item.classList.remove("active");
+            });
+
+            target.classList.add("active");
+
+            const selectedNav = document.querySelector(
+                `.nav-item[data-panel="${panelId}"]`
+            );
+
+            if (selectedNav) {
+                selectedNav.classList.add("active");
+            }
+
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+
+        }
+
+
+        navItems.forEach(item => {
+
+            item.addEventListener("click", () => {
+
+                openPanel(item.dataset.panel);
+
+            });
+
+        });
+
+
+        // OPEN PANEL FROM INTERNAL LINKS
+
+        document.querySelectorAll("[data-open]").forEach(element => {
+
+            element.addEventListener("click", event => {
+
+                event.preventDefault();
+
+                openPanel(element.dataset.open);
+
+            });
+
+        });
+
+
+        // INFORMATION MESSAGES
+
+        const feedback = document.getElementById("feedback");
+
+
+        document.querySelectorAll("[data-message]").forEach(button => {
+
+            button.addEventListener("click", () => {
+
+                feedback.textContent = button.dataset.message;
+
+                feedback.style.display = "block";
+
+                feedback.scrollIntoView({
+                    behavior: "smooth",
+                    block: "nearest"
+                });
+
+            });
+
+        });
+
+
+        /*
+            ACCOUNT BACKEND CONNECTION
+
+            This page is currently a frontend preview.
+
+            It does not create accounts, authenticate users,
+            modify passwords, activate artist privileges,
+            or delete accounts.
+
+            These operations will be connected to Supabase
+            authentication and database authorization later.
+
+            Do not use localStorage as proof of account identity
+            or artist permissions.
+        */
+
+    </script>
+
+</body>
+
+</html>
