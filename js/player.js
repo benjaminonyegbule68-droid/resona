@@ -1,7 +1,7 @@
 /* =========================================================
    RESONA — AUDIO PLAYER MODULE
    File: js/player.js
-   Version: 3.1.0
+   Version: 3.2.0
 
    Architecture:
    - Persistent shell playback through shell-bridge.js
@@ -13,11 +13,12 @@
    - Playback event synchronization
    - Seeking, volume and mute
    - Media Session support in standalone mode
+   - Safe object URL lifecycle
    - Safe cleanup without destroying shell playback
 
    IMPORTANT:
    The shell owns audio playback when embedded.
-   Backend authorization is still required for production.
+   Backend authorization is required for production.
    Client-side rights flags are not proof of licensing.
    ========================================================= */
 
@@ -78,8 +79,21 @@
   let lastError = null;
   let playbackRequest = 0;
 
+  /*
+   * Object URL ownership:
+   *
+   * currentObjectUrl:
+   * The currently committed offline source.
+   *
+   * pendingObjectUrl:
+   * A newly prepared offline source that has
+   * not yet successfully started playback.
+   */
+
   let currentObjectUrl = null;
   let pendingObjectUrl = null;
+
+  let standaloneOffline = false;
 
   /* =======================================================
      GENERAL HELPERS
@@ -278,7 +292,10 @@
   }
 
   function revokeObjectUrl(url) {
-    if (!url || typeof URL.revokeObjectURL !== "function") {
+    if (
+      !url ||
+      typeof URL.revokeObjectURL !== "function"
+    ) {
       return;
     }
 
@@ -292,16 +309,56 @@
     }
   }
 
-  function releasePreviousObjectUrl() {
+  function discardPendingObjectUrl() {
+    if (!pendingObjectUrl) {
+      return;
+    }
+
+    const url = pendingObjectUrl;
+
+    pendingObjectUrl = null;
+
+    if (url !== currentObjectUrl) {
+      revokeObjectUrl(url);
+    }
+  }
+
+  function releaseCurrentObjectUrl() {
+    if (!currentObjectUrl) {
+      return;
+    }
+
+    const url = currentObjectUrl;
+
+    currentObjectUrl = null;
+
+    if (url !== pendingObjectUrl) {
+      revokeObjectUrl(url);
+    }
+  }
+
+  function commitOfflineObjectUrl(url) {
+    if (!url || pendingObjectUrl !== url) {
+      return false;
+    }
+
     if (
       currentObjectUrl &&
-      currentObjectUrl !== pendingObjectUrl
+      currentObjectUrl !== url
     ) {
       revokeObjectUrl(currentObjectUrl);
     }
 
-    currentObjectUrl = pendingObjectUrl;
+    currentObjectUrl = url;
     pendingObjectUrl = null;
+
+    standaloneOffline = true;
+
+    return true;
+  }
+
+  function clearStandaloneOfflineState() {
+    standaloneOffline = false;
   }
 
   /* =======================================================
@@ -407,14 +464,6 @@
     ) {
       currentTrack = state.currentTrack || null;
     }
-
-    /*
-     * The shell is authoritative for its active queue.
-     *
-     * Do not overwrite originalQueueOrder here.
-     * That array is needed to restore the original
-     * order after standalone shuffle.
-     */
 
     if (Array.isArray(state.queue)) {
       queue = state.queue.slice();
@@ -569,16 +618,6 @@
   ======================================================= */
 
   function bindLibraryEvents() {
-    /*
-     * Online play requests from Library or other modules.
-     *
-     * Expected detail:
-     * {
-     *   track: {...},
-     *   options: {...}
-     * }
-     */
-
     function handlePlayRequest(event) {
       const detail = event?.detail || {};
 
@@ -591,16 +630,6 @@
         detail.options || {}
       );
     }
-
-    /*
-     * Offline play requests from Library.
-     *
-     * Expected detail:
-     * {
-     *   track: {...},
-     *   audioBlob: Blob
-     * }
-     */
 
     function handleOfflinePlayRequest(event) {
       const detail = event?.detail || {};
@@ -659,9 +688,15 @@
   }
 
   function attachAudioEvents() {
-    listen(audio, "play", function () {
-      releasePreviousObjectUrl();
+    /*
+     * IMPORTANT:
+     * Do not revoke object URLs inside the play event.
+     *
+     * The URL is committed only after the corresponding
+     * play request successfully resolves.
+     */
 
+    listen(audio, "play", function () {
       emit(EVENTS.PLAY);
       emit(EVENTS.STATE_CHANGE);
 
@@ -728,10 +763,12 @@
         "Audio playback failed."
       );
 
-      if (pendingObjectUrl) {
-        revokeObjectUrl(pendingObjectUrl);
-        pendingObjectUrl = null;
-      }
+      /*
+       * Only discard the pending URL.
+       * Never revoke the previously committed URL here.
+       */
+
+      discardPendingObjectUrl();
     });
 
     listen(audio, "waiting", function () {
@@ -766,18 +803,7 @@
       );
     }
 
-    /*
-     * Bind Library events in either mode.
-     */
-
     bindLibraryEvents();
-
-    /*
-     * SHELL MODE
-     *
-     * Do not create a new Audio() element.
-     * The persistent shell owns the audio engine.
-     */
 
     const availableBridge =
       global.ResonaShellBridge;
@@ -795,9 +821,7 @@
       initialized = true;
 
       try {
-        const state = bridge.getState();
-
-        syncLocalState(state);
+        syncLocalState(bridge.getState());
       } catch (error) {
         console.warn(
           "[Resona Player] Initial shell state unavailable:",
@@ -808,9 +832,7 @@
       if (typeof bridge.refreshState === "function") {
         Promise.resolve(
           bridge.refreshState()
-        ).catch(function () {
-          // State refresh may be retried later.
-        });
+        ).catch(function () {});
       }
 
       emit(EVENTS.READY, {
@@ -820,16 +842,12 @@
       return true;
     }
 
-    /*
-     * STANDALONE MODE
-     */
-
     mode = "standalone";
 
     audio = new global.Audio();
 
     audio.preload = "metadata";
-    audio.volume = DEFAULTS.volume;
+    audio.volume = volume;
 
     const crossOrigin =
       options.crossOrigin ??
@@ -909,11 +927,6 @@
           )
         )
       : -1;
-
-    /*
-     * Standalone mode manages shuffle locally.
-     * Shell mode lets the shell manage its own queue.
-     */
 
     if (mode === "standalone" && shuffleEnabled) {
       shuffleQueue(false);
@@ -1035,9 +1048,9 @@
     }
 
     /*
-     * The current shell protocol has no remove command.
-     * This operation therefore changes only the local
-     * coordinator queue when running inside the shell.
+     * Shell protocol currently has no remove command.
+     * This only updates the local coordinator queue
+     * in shell mode.
      */
 
     emit(EVENTS.QUEUE_CHANGE, {
@@ -1056,8 +1069,7 @@
     queueIndex = -1;
 
     /*
-     * The current shell protocol has no clear command.
-     * This clears the local coordinator queue only.
+     * Shell protocol currently has no clear command.
      */
 
     emit(EVENTS.QUEUE_CHANGE, {
@@ -1123,7 +1135,7 @@
     }
   }
 
-  function setShuffle(enabled) {
+  async function setShuffle(enabled) {
     ensureInitialized();
 
     const nextValue = Boolean(enabled);
@@ -1133,12 +1145,14 @@
     }
 
     if (mode === "shell" && bridge) {
-      shuffleEnabled = nextValue;
+      const previousValue = shuffleEnabled;
 
-      return Promise.resolve(
-        bridge.setShuffle(nextValue)
-      ).then(function (result) {
+      try {
+        const result = await bridge.setShuffle(nextValue);
+
         if (!normalizeResult(result)) {
+          shuffleEnabled = previousValue;
+
           reportError(
             result?.error ||
             "Unable to change shuffle mode."
@@ -1152,14 +1166,16 @@
         emit(EVENTS.STATE_CHANGE);
 
         return shuffleEnabled;
-      }).catch(function (error) {
+      } catch (error) {
+        shuffleEnabled = previousValue;
+
         reportError(
           error?.message ||
           "Unable to change shuffle mode."
         );
 
         return shuffleEnabled;
-      });
+      }
     }
 
     if (nextValue) {
@@ -1201,7 +1217,7 @@
      REPEAT
   ======================================================= */
 
-  function setRepeat(modeValue) {
+  async function setRepeat(modeValue) {
     ensureInitialized();
 
     const allowed = [
@@ -1217,31 +1233,37 @@
     }
 
     if (mode === "shell" && bridge) {
-      repeatMode = modeValue;
+      const previousValue = repeatMode;
 
-      return Promise.resolve(
-        bridge.setRepeat(modeValue)
-      ).then(function (result) {
+      try {
+        const result = await bridge.setRepeat(modeValue);
+
         if (!normalizeResult(result)) {
+          repeatMode = previousValue;
+
           reportError(
             result?.error ||
             "Unable to change repeat mode."
           );
-        } else {
-          syncLocalState(bridge.getState());
+
+          return repeatMode;
         }
+
+        syncLocalState(bridge.getState());
 
         emit(EVENTS.STATE_CHANGE);
 
         return repeatMode;
-      }).catch(function (error) {
+      } catch (error) {
+        repeatMode = previousValue;
+
         reportError(
           error?.message ||
           "Unable to change repeat mode."
         );
 
         return repeatMode;
-      });
+      }
     }
 
     repeatMode = modeValue;
@@ -1347,12 +1369,11 @@
     }
 
     if (mode === "shell" && bridge) {
-      currentTrack = track;
-
-      emit(EVENTS.TRACK_CHANGE, {
-        track: track,
-        previousTrack: previousTrack
-      });
+      /*
+       * The shell is responsible for broadcasting
+       * the authoritative track-change event.
+       * Do not emit an optimistic duplicate here.
+       */
 
       try {
         const result = await bridge.play(
@@ -1390,11 +1411,9 @@
       }
     }
 
-    /*
-     * Standalone online playback.
-     */
-
     try {
+      discardPendingObjectUrl();
+
       audio.pause();
 
       audio.src = validation.audioUrl;
@@ -1404,7 +1423,8 @@
 
       emit(EVENTS.TRACK_CHANGE, {
         track: track,
-        previousTrack: previousTrack
+        previousTrack: previousTrack,
+        offline: false
       });
 
       updateMediaSessionMetadata(track);
@@ -1414,6 +1434,15 @@
       if (requestId !== playbackRequest) {
         return false;
       }
+
+      /*
+       * The online source has successfully started.
+       * The previous offline URL is no longer needed.
+       */
+
+      releaseCurrentObjectUrl();
+
+      standaloneOffline = false;
 
       emit(EVENTS.STATE_CHANGE);
 
@@ -1476,13 +1505,9 @@
     syncTrackToQueue(track);
 
     if (mode === "shell" && bridge) {
-      currentTrack = track;
-
-      emit(EVENTS.TRACK_CHANGE, {
-        track: track,
-        previousTrack: previousTrack,
-        offline: true
-      });
+      /*
+       * Shell owns playback and emits track changes.
+       */
 
       try {
         const result = await bridge.playOffline(
@@ -1523,15 +1548,7 @@
       }
     }
 
-    /*
-     * Standalone offline playback.
-     *
-     * The Blob becomes a temporary object URL.
-     * The previous URL is retained until the new
-     * source successfully starts playing.
-     */
-
-    let objectUrl;
+    let objectUrl = null;
 
     try {
       objectUrl = URL.createObjectURL(blob);
@@ -1546,6 +1563,8 @@
     }
 
     try {
+      discardPendingObjectUrl();
+
       audio.pause();
 
       pendingObjectUrl = objectUrl;
@@ -1567,14 +1586,27 @@
 
       if (requestId !== playbackRequest) {
         if (pendingObjectUrl === objectUrl) {
-          revokeObjectUrl(objectUrl);
-          pendingObjectUrl = null;
+          discardPendingObjectUrl();
         }
 
         return false;
       }
 
-      releasePreviousObjectUrl();
+      /*
+       * Commit only after successful playback.
+       *
+       * The previous committed URL is revoked here,
+       * not during the browser's play event.
+       */
+
+      if (!commitOfflineObjectUrl(objectUrl)) {
+        reportError(
+          "Unable to commit the offline audio source.",
+          track
+        );
+
+        return false;
+      }
 
       emit(EVENTS.STATE_CHANGE, {
         offline: true
@@ -1583,8 +1615,7 @@
       return true;
     } catch (error) {
       if (pendingObjectUrl === objectUrl) {
-        revokeObjectUrl(objectUrl);
-        pendingObjectUrl = null;
+        discardPendingObjectUrl();
       }
 
       if (requestId === playbackRequest) {
@@ -1599,13 +1630,15 @@
     }
   }
 
-  /*
-   * Used by queue navigation when a queue item has
-   * no streaming URL. It attempts to retrieve the
-   * downloaded Blob from the existing Library.
-   */
+  /* =======================================================
+     QUEUE ITEM PLAYBACK
+  ======================================================= */
 
   async function playQueueItem(track) {
+    if (!track) {
+      return false;
+    }
+
     if (getTrackAudioUrl(track)) {
       return playTrack(track, {
         updateQueue: false
@@ -1798,16 +1831,14 @@
     }
 
     if (repeatMode === "one" && currentTrack) {
-      if (mode === "standalone") {
-        audio.currentTime = 0;
+      audio.currentTime = 0;
 
-        try {
-          await audio.play();
-          return true;
-        } catch (error) {
-          reportError(error?.message);
-          return false;
-        }
+      try {
+        await audio.play();
+        return true;
+      } catch (error) {
+        reportError(error?.message);
+        return false;
       }
     }
 
@@ -2023,14 +2054,15 @@
     );
 
     if (mode === "shell" && bridge) {
-      volume = nextVolume;
-
       return Promise.resolve(
         bridge.setVolume(nextVolume)
       ).then(function (result) {
-        return normalizeResult(result)
-          ? nextVolume
-          : getVolume();
+        if (normalizeResult(result)) {
+          volume = nextVolume;
+          return nextVolume;
+        }
+
+        return getVolume();
       }).catch(function () {
         return getVolume();
       });
@@ -2064,14 +2096,13 @@
     ensureInitialized();
 
     if (mode === "shell" && bridge) {
-      if (!muted && volume > 0) {
-        previousVolume = volume;
-      }
+      const previous = volume;
 
       return Promise.resolve(
         bridge.mute()
       ).then(function (result) {
         if (normalizeResult(result)) {
+          previousVolume = previous;
           muted = true;
           return true;
         }
@@ -2339,6 +2370,15 @@
         ? Boolean(shellState.playing)
         : Boolean(audio && !audio.paused);
 
+    const currentVolume =
+      mode === "shell"
+        ? Number.isFinite(Number(shellState.volume))
+          ? Number(shellState.volume)
+          : volume
+        : audio
+          ? audio.volume
+          : volume;
+
     return {
       initialized: initialized,
       mode: mode,
@@ -2368,10 +2408,7 @@
         ? Math.min(1, currentTime / duration)
         : 0,
 
-      volume:
-        Number.isFinite(Number(shellState.volume))
-          ? Number(shellState.volume)
-          : getVolume(),
+      volume: currentVolume,
 
       muted:
         typeof shellState.muted === "boolean"
@@ -2388,7 +2425,9 @@
         repeatMode,
 
       offline:
-        Boolean(shellState.offline),
+        mode === "shell"
+          ? Boolean(shellState.offline)
+          : standaloneOffline,
 
       lastError: lastError
     };
@@ -2401,10 +2440,6 @@
   function destroy() {
     playbackRequest++;
 
-    /*
-     * Remove Library event listeners.
-     */
-
     windowCleanup.forEach(function (cleanup) {
       try {
         cleanup();
@@ -2416,10 +2451,10 @@
     windowCleanup = [];
 
     /*
-     * IMPORTANT:
+     * SHELL MODE
      *
-     * Never stop or destroy the shell audio engine.
-     * Shell playback must survive page navigation.
+     * Do not stop, pause or destroy shell audio.
+     * The persistent shell owns playback.
      */
 
     if (mode === "shell") {
@@ -2436,6 +2471,7 @@
       bridgeCleanup = [];
 
       bridge = null;
+
       initialized = false;
       mode = "uninitialized";
 
@@ -2445,7 +2481,7 @@
     }
 
     /*
-     * Standalone cleanup.
+     * STANDALONE MODE
      */
 
     if (audio) {
@@ -2465,11 +2501,8 @@
       audio.load();
     }
 
-    revokeObjectUrl(currentObjectUrl);
-    revokeObjectUrl(pendingObjectUrl);
-
-    currentObjectUrl = null;
-    pendingObjectUrl = null;
+    releaseCurrentObjectUrl();
+    discardPendingObjectUrl();
 
     clearMediaSession();
 
@@ -2483,6 +2516,15 @@
     queue = [];
     originalQueueOrder = [];
     queueIndex = -1;
+
+    shuffleEnabled = false;
+    repeatMode = "off";
+
+    volume = DEFAULTS.volume;
+    previousVolume = DEFAULTS.volume;
+    muted = false;
+
+    standaloneOffline = false;
 
     lastError = null;
 
@@ -2553,7 +2595,7 @@
   global.ResonaPlayer = ResonaPlayer;
 
   console.info(
-    "[Resona Player] Loaded v3.1.0"
+    "[Resona Player] Loaded v3.2.0"
   );
 
 })(window);
