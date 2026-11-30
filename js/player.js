@@ -1,12 +1,13 @@
 /* =========================================================
    RESONA — AUDIO PLAYER MODULE
    File: js/player.js
-   Version: 3.0.0
+   Version: 3.1.0
 
    Architecture:
    - Persistent shell playback through shell-bridge.js
    - Standalone HTML5 audio fallback
-   - Coordinator-compatible API for app.js
+   - Online and offline playback
+   - Library event integration
    - Queue management
    - Shuffle and repeat off / all / one
    - Playback event synchronization
@@ -59,7 +60,10 @@
   let bridge = null;
   let bridgeCleanup = [];
 
+  let windowCleanup = [];
+
   let currentTrack = null;
+
   let queue = [];
   let originalQueueOrder = [];
   let queueIndex = -1;
@@ -73,6 +77,9 @@
 
   let lastError = null;
   let playbackRequest = 0;
+
+  let currentObjectUrl = null;
+  let pendingObjectUrl = null;
 
   /* =======================================================
      GENERAL HELPERS
@@ -148,8 +155,10 @@
     return String(
       track?.artwork ||
       track?.artwork_url ||
+      track?.album_artwork_url ||
       track?.cover_url ||
       track?.coverUrl ||
+      track?.cover_art_url ||
       track?.image_url ||
       track?.image ||
       ""
@@ -185,7 +194,7 @@
   }
 
   function validateHttpUrl(value) {
-    if (!value) {
+    if (!value || !global.location) {
       return false;
     }
 
@@ -246,14 +255,6 @@
       };
     }
 
-    /*
-     * Do not trust a client-side rights flag as proof
-     * of authorization.
-     *
-     * The backend must verify the track's actual
-     * streaming rights before providing playback access.
-     */
-
     return {
       valid: true,
       audioUrl: audioUrl
@@ -274,6 +275,33 @@
     }
 
     return Boolean(result);
+  }
+
+  function revokeObjectUrl(url) {
+    if (!url || typeof URL.revokeObjectURL !== "function") {
+      return;
+    }
+
+    try {
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.warn(
+        "[Resona Player] Object URL cleanup failed:",
+        error
+      );
+    }
+  }
+
+  function releasePreviousObjectUrl() {
+    if (
+      currentObjectUrl &&
+      currentObjectUrl !== pendingObjectUrl
+    ) {
+      revokeObjectUrl(currentObjectUrl);
+    }
+
+    currentObjectUrl = pendingObjectUrl;
+    pendingObjectUrl = null;
   }
 
   /* =======================================================
@@ -380,9 +408,20 @@
       currentTrack = state.currentTrack || null;
     }
 
+    /*
+     * The shell is authoritative for its active queue.
+     *
+     * Do not overwrite originalQueueOrder here.
+     * That array is needed to restore the original
+     * order after standalone shuffle.
+     */
+
     if (Array.isArray(state.queue)) {
       queue = state.queue.slice();
-      originalQueueOrder = queue.slice();
+
+      if (!shuffleEnabled) {
+        originalQueueOrder = queue.slice();
+      }
     }
 
     const index =
@@ -498,8 +537,6 @@
       ready: function (state) {
         syncLocalState(state);
 
-        initialized = true;
-
         emit(EVENTS.READY);
         emit(EVENTS.STATE_CHANGE);
       },
@@ -515,11 +552,95 @@
 
     Object.entries(eventMap).forEach(
       function ([eventName, handler]) {
-        bridgeCleanup.push(
-          bridge.on(eventName, handler)
+        const unsubscribe = bridge.on(
+          eventName,
+          handler
         );
+
+        if (typeof unsubscribe === "function") {
+          bridgeCleanup.push(unsubscribe);
+        }
       }
     );
+  }
+
+  /* =======================================================
+     LIBRARY EVENT INTEGRATION
+  ======================================================= */
+
+  function bindLibraryEvents() {
+    /*
+     * Online play requests from Library or other modules.
+     *
+     * Expected detail:
+     * {
+     *   track: {...},
+     *   options: {...}
+     * }
+     */
+
+    function handlePlayRequest(event) {
+      const detail = event?.detail || {};
+
+      if (!detail.track) {
+        return;
+      }
+
+      playTrack(
+        detail.track,
+        detail.options || {}
+      );
+    }
+
+    /*
+     * Offline play requests from Library.
+     *
+     * Expected detail:
+     * {
+     *   track: {...},
+     *   audioBlob: Blob
+     * }
+     */
+
+    function handleOfflinePlayRequest(event) {
+      const detail = event?.detail || {};
+
+      if (!detail.track || !detail.audioBlob) {
+        reportError(
+          "The offline playback request is missing its track or audio file.",
+          detail.track
+        );
+
+        return;
+      }
+
+      playOfflineTrack(
+        detail.track,
+        detail.audioBlob
+      );
+    }
+
+    global.addEventListener(
+      "resona:play-request",
+      handlePlayRequest
+    );
+
+    global.addEventListener(
+      "resona:offline-play-request",
+      handleOfflinePlayRequest
+    );
+
+    windowCleanup.push(function () {
+      global.removeEventListener(
+        "resona:play-request",
+        handlePlayRequest
+      );
+
+      global.removeEventListener(
+        "resona:offline-play-request",
+        handleOfflinePlayRequest
+      );
+    });
   }
 
   /* =======================================================
@@ -539,14 +660,18 @@
 
   function attachAudioEvents() {
     listen(audio, "play", function () {
+      releasePreviousObjectUrl();
+
       emit(EVENTS.PLAY);
       emit(EVENTS.STATE_CHANGE);
+
       updateMediaSessionPosition();
     });
 
     listen(audio, "pause", function () {
       emit(EVENTS.PAUSE);
       emit(EVENTS.STATE_CHANGE);
+
       updateMediaSessionPosition();
     });
 
@@ -593,7 +718,7 @@
 
       const messages = {
         1: "Audio playback was aborted.",
-        2: "A network error interrupted playback.",
+        2: "A network error interrupted this audio.",
         3: "The browser could not decode this audio.",
         4: "This audio format or source is unavailable."
       };
@@ -602,6 +727,11 @@
         messages[mediaError.code] ||
         "Audio playback failed."
       );
+
+      if (pendingObjectUrl) {
+        revokeObjectUrl(pendingObjectUrl);
+        pendingObjectUrl = null;
+      }
     });
 
     listen(audio, "waiting", function () {
@@ -625,7 +755,9 @@
     options = options || {};
 
     if (initialized) {
-      return audio || true;
+      return mode === "standalone"
+        ? audio
+        : true;
     }
 
     if (!global.document) {
@@ -635,10 +767,16 @@
     }
 
     /*
+     * Bind Library events in either mode.
+     */
+
+    bindLibraryEvents();
+
+    /*
      * SHELL MODE
      *
-     * Do not create a new Audio() element here.
-     * The persistent shell owns the only audio engine.
+     * Do not create a new Audio() element.
+     * The persistent shell owns the audio engine.
      */
 
     const availableBridge =
@@ -667,9 +805,13 @@
         );
       }
 
-      bridge.refreshState().catch(function () {
-        // Initial state refresh is allowed to retry later.
-      });
+      if (typeof bridge.refreshState === "function") {
+        Promise.resolve(
+          bridge.refreshState()
+        ).catch(function () {
+          // State refresh may be retried later.
+        });
+      }
 
       emit(EVENTS.READY, {
         mode: mode
@@ -746,13 +888,11 @@
       );
     }
 
-    const maximum = getMaxQueue();
-
     queue = tracks
       .filter(function (track) {
         return track && typeof track === "object";
       })
-      .slice(0, maximum);
+      .slice(0, getMaxQueue());
 
     originalQueueOrder = queue.slice();
 
@@ -770,7 +910,12 @@
         )
       : -1;
 
-    if (shuffleEnabled) {
+    /*
+     * Standalone mode manages shuffle locally.
+     * Shell mode lets the shell manage its own queue.
+     */
+
+    if (mode === "standalone" && shuffleEnabled) {
       shuffleQueue(false);
     }
 
@@ -780,16 +925,20 @@
           ? getTrackId(queue[queueIndex])
           : null;
 
-      bridge.setQueue(
-        queue,
-        startTrackId
+      Promise.resolve(
+        bridge.setQueue(queue, startTrackId)
       ).then(function (result) {
-        if (!result?.success) {
+        if (!normalizeResult(result)) {
           reportError(
             result?.error ||
             "Unable to update the playback queue."
           );
         }
+      }).catch(function (error) {
+        reportError(
+          error?.message ||
+          "Unable to update the playback queue."
+        );
       });
     }
 
@@ -822,17 +971,23 @@
     originalQueueOrder.push(track);
 
     if (mode === "shell" && bridge) {
-      bridge.addToQueue(track).then(
-        function (result) {
-          if (!result?.success) {
-            reportError(
-              result?.error ||
-              "Unable to add track to queue.",
-              track
-            );
-          }
+      Promise.resolve(
+        bridge.addToQueue(track)
+      ).then(function (result) {
+        if (!normalizeResult(result)) {
+          reportError(
+            result?.error ||
+            "Unable to add track to queue.",
+            track
+          );
         }
-      );
+      }).catch(function (error) {
+        reportError(
+          error?.message ||
+          "Unable to add track to queue.",
+          track
+        );
+      });
     }
 
     emit(EVENTS.QUEUE_CHANGE, {
@@ -862,7 +1017,7 @@
 
     const originalIndex = originalQueueOrder.findIndex(
       function (track) {
-        return track === removedTrack;
+        return sameTrack(track, removedTrack);
       }
     );
 
@@ -880,10 +1035,9 @@
     }
 
     /*
-     * The current bridge protocol does not expose
-     * remove-from-queue. Keep this local operation
-     * available, but do not pretend the shell queue
-     * was changed.
+     * The current shell protocol has no remove command.
+     * This operation therefore changes only the local
+     * coordinator queue when running inside the shell.
      */
 
     emit(EVENTS.QUEUE_CHANGE, {
@@ -902,9 +1056,8 @@
     queueIndex = -1;
 
     /*
-     * The current shell bridge does not expose a
-     * CLEAR_QUEUE message. This clears the local
-     * coordinator queue only.
+     * The current shell protocol has no clear command.
+     * This clears the local coordinator queue only.
      */
 
     emit(EVENTS.QUEUE_CHANGE, {
@@ -980,27 +1133,40 @@
     }
 
     if (mode === "shell" && bridge) {
-      bridge.setShuffle(nextValue).then(
-        function (result) {
-          if (!result?.success) {
-            reportError(
-              result?.error ||
-              "Unable to change shuffle mode."
-            );
-          }
-        }
-      );
-
       shuffleEnabled = nextValue;
 
-      emit(EVENTS.STATE_CHANGE);
+      return Promise.resolve(
+        bridge.setShuffle(nextValue)
+      ).then(function (result) {
+        if (!normalizeResult(result)) {
+          reportError(
+            result?.error ||
+            "Unable to change shuffle mode."
+          );
 
-      return shuffleEnabled;
+          return shuffleEnabled;
+        }
+
+        syncLocalState(bridge.getState());
+
+        emit(EVENTS.STATE_CHANGE);
+
+        return shuffleEnabled;
+      }).catch(function (error) {
+        reportError(
+          error?.message ||
+          "Unable to change shuffle mode."
+        );
+
+        return shuffleEnabled;
+      });
     }
 
     if (nextValue) {
       originalQueueOrder = queue.slice();
+
       shuffleEnabled = true;
+
       shuffleQueue(true);
     } else {
       shuffleEnabled = false;
@@ -1051,16 +1217,31 @@
     }
 
     if (mode === "shell" && bridge) {
-      bridge.setRepeat(modeValue).then(
-        function (result) {
-          if (!result?.success) {
-            reportError(
-              result?.error ||
-              "Unable to change repeat mode."
-            );
-          }
+      repeatMode = modeValue;
+
+      return Promise.resolve(
+        bridge.setRepeat(modeValue)
+      ).then(function (result) {
+        if (!normalizeResult(result)) {
+          reportError(
+            result?.error ||
+            "Unable to change repeat mode."
+          );
+        } else {
+          syncLocalState(bridge.getState());
         }
-      );
+
+        emit(EVENTS.STATE_CHANGE);
+
+        return repeatMode;
+      }).catch(function (error) {
+        reportError(
+          error?.message ||
+          "Unable to change repeat mode."
+        );
+
+        return repeatMode;
+      });
     }
 
     repeatMode = modeValue;
@@ -1133,7 +1314,7 @@
   }
 
   /* =======================================================
-     PLAY TRACK
+     ONLINE PLAYBACK
   ======================================================= */
 
   async function playTrack(track, options) {
@@ -1197,17 +1378,21 @@
 
         return true;
       } catch (error) {
-        reportError(
-          error?.message ||
-          "Playback failed.",
-          track
-        );
+        if (requestId === playbackRequest) {
+          reportError(
+            error?.message ||
+            "Playback failed.",
+            track
+          );
+        }
 
         return false;
       }
     }
 
-    /* STANDALONE PLAYBACK */
+    /*
+     * Standalone online playback.
+     */
 
     try {
       audio.pause();
@@ -1247,6 +1432,230 @@
   }
 
   /* =======================================================
+     OFFLINE PLAYBACK
+  ======================================================= */
+
+  async function playOfflineTrack(track, blob) {
+    ensureInitialized();
+
+    if (!track || typeof track !== "object") {
+      reportError(
+        "Invalid offline track information."
+      );
+
+      return false;
+    }
+
+    if (!getTrackId(track)) {
+      reportError(
+        "The offline track is missing its ID.",
+        track
+      );
+
+      return false;
+    }
+
+    if (
+      typeof global.Blob !== "function" ||
+      !(blob instanceof global.Blob) ||
+      blob.size <= 0
+    ) {
+      reportError(
+        "The downloaded audio file is invalid or empty.",
+        track
+      );
+
+      return false;
+    }
+
+    const requestId = ++playbackRequest;
+    const previousTrack = currentTrack;
+
+    lastError = null;
+
+    syncTrackToQueue(track);
+
+    if (mode === "shell" && bridge) {
+      currentTrack = track;
+
+      emit(EVENTS.TRACK_CHANGE, {
+        track: track,
+        previousTrack: previousTrack,
+        offline: true
+      });
+
+      try {
+        const result = await bridge.playOffline(
+          track,
+          blob,
+          queue.length ? queue : [track]
+        );
+
+        if (requestId !== playbackRequest) {
+          return false;
+        }
+
+        if (!normalizeResult(result)) {
+          reportError(
+            result?.error ||
+            "The shell could not play this downloaded track.",
+            track
+          );
+
+          return false;
+        }
+
+        emit(EVENTS.STATE_CHANGE, {
+          offline: true
+        });
+
+        return true;
+      } catch (error) {
+        if (requestId === playbackRequest) {
+          reportError(
+            error?.message ||
+            "Offline playback failed.",
+            track
+          );
+        }
+
+        return false;
+      }
+    }
+
+    /*
+     * Standalone offline playback.
+     *
+     * The Blob becomes a temporary object URL.
+     * The previous URL is retained until the new
+     * source successfully starts playing.
+     */
+
+    let objectUrl;
+
+    try {
+      objectUrl = URL.createObjectURL(blob);
+    } catch (error) {
+      reportError(
+        error?.message ||
+        "Unable to prepare the downloaded audio.",
+        track
+      );
+
+      return false;
+    }
+
+    try {
+      audio.pause();
+
+      pendingObjectUrl = objectUrl;
+
+      audio.src = objectUrl;
+      audio.load();
+
+      currentTrack = track;
+
+      emit(EVENTS.TRACK_CHANGE, {
+        track: track,
+        previousTrack: previousTrack,
+        offline: true
+      });
+
+      updateMediaSessionMetadata(track);
+
+      await audio.play();
+
+      if (requestId !== playbackRequest) {
+        if (pendingObjectUrl === objectUrl) {
+          revokeObjectUrl(objectUrl);
+          pendingObjectUrl = null;
+        }
+
+        return false;
+      }
+
+      releasePreviousObjectUrl();
+
+      emit(EVENTS.STATE_CHANGE, {
+        offline: true
+      });
+
+      return true;
+    } catch (error) {
+      if (pendingObjectUrl === objectUrl) {
+        revokeObjectUrl(objectUrl);
+        pendingObjectUrl = null;
+      }
+
+      if (requestId === playbackRequest) {
+        reportError(
+          error?.message ||
+          "Unable to play the downloaded track.",
+          track
+        );
+      }
+
+      return false;
+    }
+  }
+
+  /*
+   * Used by queue navigation when a queue item has
+   * no streaming URL. It attempts to retrieve the
+   * downloaded Blob from the existing Library.
+   */
+
+  async function playQueueItem(track) {
+    if (getTrackAudioUrl(track)) {
+      return playTrack(track, {
+        updateQueue: false
+      });
+    }
+
+    const library = global.ResonaLibrary;
+
+    if (
+      !library ||
+      typeof library.getOfflinePlaybackData !== "function"
+    ) {
+      reportError(
+        "This track has no stream URL and offline library access is unavailable.",
+        track
+      );
+
+      return false;
+    }
+
+    try {
+      const data = await library.getOfflinePlaybackData(
+        getTrackId(track)
+      );
+
+      if (!data || !data.blob) {
+        reportError(
+          "This track is not available offline.",
+          track
+        );
+
+        return false;
+      }
+
+      return playOfflineTrack(
+        data.track || track,
+        data.blob
+      );
+    } catch (error) {
+      reportError(
+        error?.message ||
+        "Unable to retrieve the downloaded track.",
+        track
+      );
+
+      return false;
+    }
+  }
+
+  /* =======================================================
      PLAY / PAUSE / RESUME
   ======================================================= */
 
@@ -1258,9 +1667,7 @@
 
       if (!state.currentTrack) {
         if (queue.length && queueIndex >= 0) {
-          return playTrack(queue[queueIndex], {
-            updateQueue: false
-          });
+          return playQueueItem(queue[queueIndex]);
         }
 
         return false;
@@ -1282,9 +1689,7 @@
 
     if (!currentTrack) {
       if (queue.length && queueIndex >= 0) {
-        return playTrack(queue[queueIndex], {
-          updateQueue: false
-        });
+        return playQueueItem(queue[queueIndex]);
       }
 
       return false;
@@ -1314,15 +1719,24 @@
     ensureInitialized();
 
     if (mode === "shell" && bridge) {
-      return bridge.pause().then(function (result) {
-        if (!result?.success) {
+      return Promise.resolve(
+        bridge.pause()
+      ).then(function (result) {
+        if (!normalizeResult(result)) {
           reportError(
             result?.error ||
             "Unable to pause playback."
           );
         }
 
-        return Boolean(result?.success);
+        return normalizeResult(result);
+      }).catch(function (error) {
+        reportError(
+          error?.message ||
+          "Unable to pause playback."
+        );
+
+        return false;
       });
     }
 
@@ -1337,7 +1751,7 @@
     if (mode === "shell" && bridge) {
       const result = await bridge.toggle();
 
-      if (!result?.success) {
+      if (!normalizeResult(result)) {
         reportError(
           result?.error ||
           "Unable to toggle playback."
@@ -1368,7 +1782,7 @@
     if (mode === "shell" && bridge) {
       const result = await bridge.next();
 
-      if (!result?.success) {
+      if (!normalizeResult(result)) {
         if (result?.error) {
           reportError(result.error);
         }
@@ -1384,14 +1798,16 @@
     }
 
     if (repeatMode === "one" && currentTrack) {
-      audio.currentTime = 0;
+      if (mode === "standalone") {
+        audio.currentTime = 0;
 
-      try {
-        await audio.play();
-        return true;
-      } catch (error) {
-        reportError(error?.message);
-        return false;
+        try {
+          await audio.play();
+          return true;
+        } catch (error) {
+          reportError(error?.message);
+          return false;
+        }
       }
     }
 
@@ -1406,9 +1822,7 @@
       }
     }
 
-    return playTrack(queue[nextIndex], {
-      updateQueue: false
-    });
+    return playQueueItem(queue[nextIndex]);
   }
 
   async function playPrevious() {
@@ -1417,7 +1831,7 @@
     if (mode === "shell" && bridge) {
       const result = await bridge.previous();
 
-      if (!result?.success) {
+      if (!normalizeResult(result)) {
         if (result?.error) {
           reportError(result.error);
         }
@@ -1451,9 +1865,7 @@
       }
     }
 
-    return playTrack(queue[previousIndex], {
-      updateQueue: false
-    });
+    return playQueueItem(queue[previousIndex]);
   }
 
   function next() {
@@ -1504,11 +1916,13 @@
     }
 
     if (mode === "shell" && bridge) {
-      return bridge.seek(target).then(
-        function (result) {
-          return Boolean(result?.success);
-        }
-      );
+      return Promise.resolve(
+        bridge.seek(target)
+      ).then(function (result) {
+        return normalizeResult(result);
+      }).catch(function () {
+        return false;
+      });
     }
 
     if (
@@ -1611,13 +2025,15 @@
     if (mode === "shell" && bridge) {
       volume = nextVolume;
 
-      return bridge.setVolume(nextVolume).then(
-        function (result) {
-          return result?.success
-            ? nextVolume
-            : getVolume();
-        }
-      );
+      return Promise.resolve(
+        bridge.setVolume(nextVolume)
+      ).then(function (result) {
+        return normalizeResult(result)
+          ? nextVolume
+          : getVolume();
+      }).catch(function () {
+        return getVolume();
+      });
     }
 
     audio.volume = nextVolume;
@@ -1652,10 +2068,15 @@
         previousVolume = volume;
       }
 
-      muted = true;
+      return Promise.resolve(
+        bridge.mute()
+      ).then(function (result) {
+        if (normalizeResult(result)) {
+          muted = true;
+          return true;
+        }
 
-      return bridge.mute().then(function (result) {
-        return Boolean(result?.success);
+        return false;
       });
     }
 
@@ -1673,10 +2094,15 @@
     ensureInitialized();
 
     if (mode === "shell" && bridge) {
-      muted = false;
+      return Promise.resolve(
+        bridge.unmute()
+      ).then(function (result) {
+        if (normalizeResult(result)) {
+          muted = false;
+          return true;
+        }
 
-      return bridge.unmute().then(function (result) {
-        return Boolean(result?.success);
+        return false;
       });
     }
 
@@ -1769,6 +2195,39 @@
         }
       }
     );
+  }
+
+  function clearMediaSession() {
+    const session = global.navigator?.mediaSession;
+
+    if (!session) {
+      return;
+    }
+
+    const actions = [
+      "play",
+      "pause",
+      "previoustrack",
+      "nexttrack",
+      "seekbackward",
+      "seekforward",
+      "seekto"
+    ];
+
+    actions.forEach(function (action) {
+      try {
+        session.setActionHandler(action, null);
+      } catch {
+        // Optional browser functionality.
+      }
+    });
+
+    try {
+      session.metadata = null;
+      session.playbackState = "none";
+    } catch {
+      // Optional browser functionality.
+    }
   }
 
   function updateMediaSessionMetadata(track) {
@@ -1928,6 +2387,9 @@
         shellState.repeat ||
         repeatMode,
 
+      offline:
+        Boolean(shellState.offline),
+
       lastError: lastError
     };
   }
@@ -1940,10 +2402,24 @@
     playbackRequest++;
 
     /*
+     * Remove Library event listeners.
+     */
+
+    windowCleanup.forEach(function (cleanup) {
+      try {
+        cleanup();
+      } catch {
+        // Continue cleanup.
+      }
+    });
+
+    windowCleanup = [];
+
+    /*
      * IMPORTANT:
      *
-     * Never stop or destroy the shell's audio engine.
-     * The shell must continue playing while pages change.
+     * Never stop or destroy the shell audio engine.
+     * Shell playback must survive page navigation.
      */
 
     if (mode === "shell") {
@@ -1968,6 +2444,10 @@
       return true;
     }
 
+    /*
+     * Standalone cleanup.
+     */
+
     if (audio) {
       audio.pause();
 
@@ -1985,11 +2465,21 @@
       audio.load();
     }
 
+    revokeObjectUrl(currentObjectUrl);
+    revokeObjectUrl(pendingObjectUrl);
+
+    currentObjectUrl = null;
+    pendingObjectUrl = null;
+
+    clearMediaSession();
+
     audio = null;
+
     initialized = false;
     mode = "uninitialized";
 
     currentTrack = null;
+
     queue = [];
     originalQueueOrder = [];
     queueIndex = -1;
@@ -2020,6 +2510,8 @@
     togglePlayback: togglePlayback,
 
     playTrack: playTrack,
+    playOfflineTrack: playOfflineTrack,
+
     playNext: playNext,
     playPrevious: playPrevious,
 
@@ -2061,7 +2553,7 @@
   global.ResonaPlayer = ResonaPlayer;
 
   console.info(
-    "[Resona Player] Loaded v3.0.0"
+    "[Resona Player] Loaded v3.1.0"
   );
 
 })(window);
