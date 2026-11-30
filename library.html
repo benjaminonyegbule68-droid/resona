@@ -956,6 +956,10 @@
 
         playAllPlaylist: document.getElementById(
             "playAllPlaylistButton"
+        ),
+
+        clearDownloads: document.getElementById(
+            "clearDownloadsButton"
         )
     };
 
@@ -1058,22 +1062,87 @@
     ===================================================== */
 
     function ensureBridge() {
-        if (!Bridge) {
+        const bridge = window.ResonaShellBridge;
+
+        if (
+            !bridge ||
+            typeof bridge.play !== "function" ||
+            typeof bridge.playOffline !== "function"
+        ) {
             throw new Error(
                 "The Resona playback connection is unavailable."
             );
         }
 
-        return Bridge;
+        return bridge;
     }
 
 
     /*
-       Offline playback is sent directly through the shell bridge.
+       All offline playback requests pass through this function.
 
-       The Library retrieves the Blob.
-       The shell owns the audio element and playback.
-       The shell can retrieve subsequent playlist Blobs from IndexedDB.
+       This prevents multiple playback requests from competing
+       with one another.
+    */
+
+    async function sendOfflinePlayback(track, blob, queue) {
+        if (playbackRequestInProgress) {
+            toast("A playback request is already being processed.");
+            return false;
+        }
+
+        playbackRequestInProgress = true;
+
+        try {
+            const bridge = ensureBridge();
+
+            if (!track || !track.id) {
+                throw new Error("The selected track is invalid.");
+            }
+
+            if (!(blob instanceof Blob) || blob.size <= 0) {
+                throw new Error("The downloaded audio file is unavailable.");
+            }
+
+            const result = await bridge.playOffline(
+                track,
+                blob,
+                Array.isArray(queue) && queue.length
+                    ? queue
+                    : [track]
+            );
+
+            if (result && result.success === false) {
+                throw new Error(
+                    result.error || "Offline playback could not start."
+                );
+            }
+
+            return true;
+
+        } catch (error) {
+            console.error(
+                "[Resona] Offline playback failed:",
+                error
+            );
+
+            toast(
+                error.message || "Could not start offline playback."
+            );
+
+            return false;
+
+        } finally {
+            playbackRequestInProgress = false;
+        }
+    }
+
+
+    /*
+       Prepare an offline queue.
+
+       Every track must have an actual audio Blob in IndexedDB.
+       Metadata alone does not prove that the audio is available.
     */
 
     async function playOfflineQueue(tracks) {
@@ -1081,8 +1150,6 @@
             toast("A playback request is already being processed.");
             return;
         }
-
-        const bridge = ensureBridge();
 
         if (!Array.isArray(tracks) || !tracks.length) {
             toast("There are no songs to play.");
@@ -1092,16 +1159,12 @@
         playbackRequestInProgress = true;
 
         try {
+            ensureBridge();
+
             toast("Preparing offline playback...");
 
             const playableTracks = [];
             let firstPlaybackData = null;
-
-            /*
-               Verify that audio actually exists in IndexedDB.
-               Metadata alone is not sufficient to prove a download
-               is available.
-            */
 
             for (const track of tracks) {
                 if (!track || !track.id) continue;
@@ -1117,6 +1180,11 @@
                         !(playbackData.blob instanceof Blob) ||
                         playbackData.blob.size <= 0
                     ) {
+                        console.warn(
+                            "[Resona] Skipping unavailable audio:",
+                            track.id
+                        );
+
                         continue;
                     }
 
@@ -1128,7 +1196,7 @@
 
                 } catch (error) {
                     console.warn(
-                        "[Resona] Offline track unavailable:",
+                        "[Resona] Could not retrieve offline audio:",
                         track.id,
                         error
                     );
@@ -1144,12 +1212,7 @@
                 return;
             }
 
-            /*
-               The first Blob is passed directly to the shell.
-               The remaining queue contains track metadata.
-               The shell retrieves their Blobs from IndexedDB
-               when the user moves to the next track.
-            */
+            const bridge = ensureBridge();
 
             const result = await bridge.playOffline(
                 firstPlaybackData.track,
@@ -1172,12 +1235,12 @@
 
         } catch (error) {
             console.error(
-                "[Resona] Offline playback failed:",
+                "[Resona] Offline queue preparation failed:",
                 error
             );
 
             toast(
-                error.message || "Could not start offline playback."
+                error.message || "Could not prepare offline playback."
             );
 
         } finally {
@@ -1197,6 +1260,13 @@
 
 
     async function playOnlineTrack(track) {
+        if (playbackRequestInProgress) {
+            toast("A playback request is already being processed.");
+            return;
+        }
+
+        playbackRequestInProgress = true;
+
         try {
             const bridge = ensureBridge();
 
@@ -1229,17 +1299,29 @@
             toast(
                 error.message || "Could not play this track."
             );
+
+        } finally {
+            playbackRequestInProgress = false;
         }
     }
 
 
+    /* =====================================================
+       LIBRARY PLAYBACK EVENTS
+    ===================================================== */
+
     /*
-       Support the existing Library.js event interface.
+       Existing library.js dispatches:
+       resona:offline-play-request
 
-       Library.playOffline() dispatches this event with:
-       { track, audioBlob }
+       Expected detail:
+       {
+           track,
+           audioBlob
+       }
 
-       This listener connects that event to the shell bridge.
+       We use the supplied Blob directly when available.
+       Otherwise, we retrieve the Blob from IndexedDB.
     */
 
     window.addEventListener(
@@ -1256,28 +1338,14 @@
             }
 
             if (blob instanceof Blob && blob.size > 0) {
-                try {
-                    const bridge = ensureBridge();
+                await sendOfflinePlayback(
+                    track,
+                    blob,
+                    [track]
+                );
 
-                    const result = await bridge.playOffline(
-                        track,
-                        blob,
-                        [track]
-                    );
-
-                    if (result && result.success === false) {
-                        throw new Error(
-                            result.error || "Could not play offline track."
-                        );
-                    }
-
+                if (!playbackRequestInProgress) {
                     toast("Playing downloaded music.");
-
-                } catch (error) {
-                    console.error(error);
-                    toast(
-                        error.message || "Could not play offline track."
-                    );
                 }
 
                 return;
@@ -1289,7 +1357,11 @@
 
 
     /*
-       Support Library.js streamed-play requests too.
+       Existing library.js dispatches:
+       resona:play-request
+
+       The event may contain either a track directly
+       or an object containing { track }.
     */
 
     window.addEventListener(
@@ -1389,12 +1461,14 @@
                             class="icon-button add-playlist"
                             title="Add to playlist"
                             type="button"
+                            aria-label="Add to playlist"
                         >＋</button>
 
                         <button
                             class="icon-button danger remove-download"
                             title="Remove download"
                             type="button"
+                            aria-label="Remove download"
                         >×</button>
                     `
                     : ""
@@ -1407,6 +1481,7 @@
                             class="icon-button danger remove-playlist-track"
                             title="Remove from playlist"
                             type="button"
+                            aria-label="Remove from playlist"
                         >×</button>
                     `
                     : ""
@@ -1415,7 +1490,7 @@
             </div>
         `;
 
-        /* Artwork fallback */
+        /* ARTWORK */
 
         const image = row.querySelector(".track-artwork");
 
@@ -1446,7 +1521,7 @@
         }
 
 
-        /* Play */
+        /* PLAY */
 
         const playButton = row.querySelector(".play-track");
 
@@ -1461,7 +1536,7 @@
         }
 
 
-        /* Remove download */
+        /* REMOVE DOWNLOAD */
 
         const removeDownloadButton =
             row.querySelector(".remove-download");
@@ -1474,13 +1549,19 @@
                         return;
                     }
 
-                    const success =
-                        await Library.removeDownload(track.id);
+                    try {
+                        const success =
+                            await Library.removeDownload(track.id);
 
-                    if (success) {
-                        toast("Download removed.");
-                        renderAll();
-                    } else {
+                        if (success) {
+                            toast("Download removed.");
+                            renderAll();
+                        } else {
+                            toast("Could not remove download.");
+                        }
+
+                    } catch (error) {
+                        console.error(error);
                         toast("Could not remove download.");
                     }
                 }
@@ -1488,7 +1569,7 @@
         }
 
 
-        /* Add to playlist */
+        /* ADD TO PLAYLIST */
 
         const addPlaylistButton =
             row.querySelector(".add-playlist");
@@ -1500,7 +1581,7 @@
         }
 
 
-        /* Remove playlist reference */
+        /* REMOVE PLAYLIST REFERENCE */
 
         const removePlaylistButton =
             row.querySelector(".remove-playlist-track");
@@ -1511,14 +1592,20 @@
                 function () {
                     if (!currentPlaylistId) return;
 
-                    Library.removeFromPlaylist(
-                        currentPlaylistId,
-                        track.id
-                    );
+                    try {
+                        Library.removeFromPlaylist(
+                            currentPlaylistId,
+                            track.id
+                        );
 
-                    toast("Removed from playlist.");
+                        toast("Removed from playlist.");
 
-                    renderPlaylistDetail();
+                        renderPlaylistDetail();
+
+                    } catch (error) {
+                        console.error(error);
+                        toast("Could not remove track.");
+                    }
                 }
             );
         }
@@ -1557,9 +1644,9 @@
     ===================================================== */
 
     function renderDownloads() {
-        let tracks = Library.getDownloads();
+        const allTracks = Library.getDownloads();
 
-        tracks = tracks.filter(matchesSearch);
+        const tracks = allTracks.filter(matchesSearch);
 
         elements.downloadsList.innerHTML = "";
 
@@ -1573,10 +1660,13 @@
             tracks.length ? "none" : "block";
 
         elements.downloadCount.textContent =
-            Library.getDownloads().length;
+            allTracks.length;
 
         elements.playAllDownloads.disabled =
             tracks.length === 0;
+
+        elements.clearDownloads.disabled =
+            allTracks.length === 0;
     }
 
 
@@ -1677,9 +1767,10 @@
 
         if (!playlist) return;
 
-        let tracks = Library.getPlaylistTracks(currentPlaylistId);
+        const allTracks =
+            Library.getPlaylistTracks(currentPlaylistId);
 
-        tracks = tracks.filter(matchesSearch);
+        const tracks = allTracks.filter(matchesSearch);
 
         document.getElementById(
             "detailPlaylistName"
@@ -1693,8 +1784,8 @@
         document.getElementById(
             "detailPlaylistCount"
         ).textContent =
-            tracks.length +
-            (tracks.length === 1 ? " song" : " songs");
+            allTracks.length +
+            (allTracks.length === 1 ? " song" : " songs");
 
         elements.playlistTracks.innerHTML = "";
 
@@ -1708,7 +1799,6 @@
             tracks.length ? "none" : "block";
 
         elements.playAllPlaylist.disabled =
-            tracks.length === 0 ||
             !tracks.some(function (track) {
                 return track.downloaded;
             });
@@ -1735,6 +1825,7 @@
                 toast(
                     "This playlist has no downloaded songs."
                 );
+
                 return;
             }
 
@@ -1834,6 +1925,7 @@
                 });
 
                 toast("Playlist updated.");
+
             } else {
                 Library.createPlaylist(name, description);
 
@@ -1841,6 +1933,7 @@
             }
 
             closePlaylistModal();
+
             renderAll();
 
             if (currentPlaylistId) {
@@ -1848,6 +1941,7 @@
             }
 
         } catch (error) {
+            console.error(error);
             toast(error.message || "Could not save playlist.");
         }
     });
@@ -1873,16 +1967,22 @@
 
             if (!confirm("Delete this playlist?")) return;
 
-            Library.deletePlaylist(currentPlaylistId);
+            try {
+                Library.deletePlaylist(currentPlaylistId);
 
-            currentPlaylistId = null;
+                currentPlaylistId = null;
 
-            elements.playlistDetail.classList.remove("active");
-            elements.playlistOverview.style.display = "block";
+                elements.playlistDetail.classList.remove("active");
+                elements.playlistOverview.style.display = "block";
 
-            toast("Playlist deleted.");
+                toast("Playlist deleted.");
 
-            renderAll();
+                renderAll();
+
+            } catch (error) {
+                console.error(error);
+                toast("Could not delete playlist.");
+            }
         }
     );
 
@@ -1937,6 +2037,7 @@
             renderPlaylists();
 
         } catch (error) {
+            console.error(error);
             toast(error.message || "Could not add song.");
         }
     }
@@ -1964,7 +2065,7 @@
        CLEAR DOWNLOADS
     ===================================================== */
 
-    document.getElementById("clearDownloadsButton").addEventListener(
+    elements.clearDownloads.addEventListener(
         "click",
         async function () {
             if (!Library.getDownloads().length) {
@@ -1979,16 +2080,24 @@
                 return;
             }
 
-            const success = await Library.clearDownloads();
+            try {
+                const success = await Library.clearDownloads();
 
-            if (success) {
-                toast("All downloads removed.");
-                renderAll();
+                if (success) {
+                    toast("All downloads removed.");
 
-                if (currentPlaylistId) {
-                    renderPlaylistDetail();
+                    renderAll();
+
+                    if (currentPlaylistId) {
+                        renderPlaylistDetail();
+                    }
+
+                } else {
+                    toast("Could not clear downloads.");
                 }
-            } else {
+
+            } catch (error) {
+                console.error(error);
                 toast("Could not clear downloads.");
             }
         }
@@ -2058,23 +2167,28 @@
     ===================================================== */
 
     async function start() {
-        if (!Library) {
-            toast("Library service is unavailable.");
-            return;
+        try {
+            const ready = await Library.init();
+
+            if (!ready) {
+                toast("Library storage could not be opened.");
+                return;
+            }
+
+            renderAll();
+
+            console.log(
+                "[Resona] Library interface ready."
+            );
+
+        } catch (error) {
+            console.error(
+                "[Resona] Library initialization failed:",
+                error
+            );
+
+            toast("Library could not be initialized.");
         }
-
-        const ready = await Library.init();
-
-        if (!ready) {
-            toast("Library storage could not be opened.");
-            return;
-        }
-
-        renderAll();
-
-        console.log(
-            "[Resona] Library interface ready."
-        );
     }
 
     start();
