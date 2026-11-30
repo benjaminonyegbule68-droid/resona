@@ -58,8 +58,6 @@ button {
   background: var(--bg);
 }
 
-/* Persistent player */
-
 #shell-player {
   position: relative;
   z-index: 20;
@@ -436,25 +434,15 @@ button {
 (() => {
   "use strict";
 
-  /*
-   * Resona persistent player shell.
-   *
-   * Engine version: 2.2.0
-   * Bridge protocol: 1.0.0
-   *
-   * Features:
-   * - Persistent online audio playback.
-   * - Offline Blob playback.
-   * - Queue management.
-   * - Media Session support.
-   * - Shell/page message communication.
-   */
-
-  const ENGINE_VERSION = "2.2.0";
+  const ENGINE_VERSION = "2.3.0";
   const PROTOCOL_VERSION = "1.0.0";
 
   const SHELL_SOURCE = "resona-shell";
   const PAGE_SOURCE = "resona-page";
+
+  const OFFLINE_DB_NAME = "ResonaOfflineLibrary";
+  const OFFLINE_DB_VERSION = 1;
+  const OFFLINE_STORE_NAME = "audio";
 
   const frame = document.getElementById("pageFrame");
   const audio = document.getElementById("resonaAudio");
@@ -492,8 +480,10 @@ button {
   let messageTimer = null;
   let lastProgressUpdate = 0;
 
-  // Offline audio object URL owned by the shell.
   let currentOfflineObjectUrl = null;
+  let isOfflinePlayback = false;
+
+  let offlineDatabasePromise = null;
 
   /* =======================================================
      GENERAL UTILITIES
@@ -581,7 +571,142 @@ button {
   }
 
   /* =======================================================
-     OFFLINE AUDIO MANAGEMENT
+     OFFLINE DATABASE
+  ======================================================= */
+
+  function openOfflineDatabase() {
+    if (offlineDatabasePromise) {
+      return offlineDatabasePromise;
+    }
+
+    if (!("indexedDB" in window)) {
+      return Promise.reject(
+        new Error("IndexedDB is not supported by this browser.")
+      );
+    }
+
+    offlineDatabasePromise = new Promise((resolve, reject) => {
+      let request;
+
+      try {
+        request = indexedDB.open(
+          OFFLINE_DB_NAME,
+          OFFLINE_DB_VERSION
+        );
+      } catch (error) {
+        reject(error);
+        return;
+      }
+
+      request.onupgradeneeded = function () {
+        const database = request.result;
+
+        /*
+         * Do not create or modify the store here.
+         * The Library is responsible for its database schema.
+         */
+        if (!database.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
+          console.warn(
+            "[Resona] Offline audio store does not exist yet."
+          );
+        }
+      };
+
+      request.onsuccess = function () {
+        const database = request.result;
+
+        if (!database.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
+          database.close();
+          offlineDatabasePromise = null;
+
+          reject(
+            new Error("Offline audio storage is not initialized.")
+          );
+
+          return;
+        }
+
+        database.onversionchange = function () {
+          database.close();
+          offlineDatabasePromise = null;
+        };
+
+        resolve(database);
+      };
+
+      request.onerror = function () {
+        offlineDatabasePromise = null;
+
+        reject(
+          request.error ||
+          new Error("Could not open offline audio storage.")
+        );
+      };
+
+      request.onblocked = function () {
+        console.warn(
+          "[Resona] Offline database opening is blocked."
+        );
+      };
+    });
+
+    return offlineDatabasePromise;
+  }
+
+  async function getOfflineAudioBlob(trackId) {
+    const id = safeString(trackId);
+
+    if (!id) {
+      throw new Error("Cannot retrieve offline audio without a track ID.");
+    }
+
+    const database = await openOfflineDatabase();
+
+    return new Promise((resolve, reject) => {
+      let transaction;
+
+      try {
+        transaction = database.transaction(
+          OFFLINE_STORE_NAME,
+          "readonly"
+        );
+      } catch (error) {
+        reject(error);
+        return;
+      }
+
+      const store = transaction.objectStore(OFFLINE_STORE_NAME);
+      const request = store.get(id);
+
+      request.onsuccess = function () {
+        const record = request.result;
+
+        if (!record) {
+          resolve(null);
+          return;
+        }
+
+        const blob = record.audio || record.blob || null;
+
+        if (!(blob instanceof Blob) || blob.size <= 0) {
+          resolve(null);
+          return;
+        }
+
+        resolve(blob);
+      };
+
+      request.onerror = function () {
+        reject(
+          request.error ||
+          new Error("Could not retrieve downloaded audio.")
+        );
+      };
+    });
+  }
+
+  /* =======================================================
+     OFFLINE OBJECT URL MANAGEMENT
   ======================================================= */
 
   function releaseOfflineAudio() {
@@ -597,6 +722,10 @@ button {
     }
 
     currentOfflineObjectUrl = null;
+  }
+
+  function clearOfflinePlaybackState() {
+    isOfflinePlayback = false;
   }
 
   /* =======================================================
@@ -668,6 +797,7 @@ button {
     state.duration = duration;
 
     elements.progress.max = duration || 100;
+
     elements.progress.value = Math.min(
       currentTime,
       duration || 100
@@ -700,7 +830,7 @@ button {
       volume: audio.volume,
       muted: audio.muted,
 
-      offline: Boolean(currentOfflineObjectUrl)
+      offline: isOfflinePlayback
     };
   }
 
@@ -725,6 +855,8 @@ button {
   }
 
   function respond(event, message, payload = {}) {
+    if (!event.source) return;
+
     event.source.postMessage({
       source: SHELL_SOURCE,
       version: PROTOCOL_VERSION,
@@ -821,8 +953,8 @@ button {
 
     audio.pause();
 
-    // A new online track replaces any previous offline source.
     releaseOfflineAudio();
+    clearOfflinePlaybackState();
 
     state.currentTrack = track;
 
@@ -852,8 +984,6 @@ button {
 
       updateDisplay();
       broadcastState();
-
-      // The native audio "play" event broadcasts PLAYBACK_PLAY.
 
       return {
         success: true,
@@ -886,10 +1016,57 @@ button {
   }
 
   /* =======================================================
+     QUEUE NORMALIZATION
+  ======================================================= */
+
+  function normalizeQueue(tracks) {
+    if (!Array.isArray(tracks)) return [];
+
+    return tracks.filter(track => {
+      return track &&
+        typeof track === "object" &&
+        Boolean(getTrackId(track));
+    });
+  }
+
+  function prepareOfflineQueue(track, queueOrIndex) {
+    const id = getTrackId(track);
+
+    let queue = state.queue.slice();
+    let requestedIndex = -1;
+
+    if (Array.isArray(queueOrIndex)) {
+      queue = normalizeQueue(queueOrIndex);
+    } else if (Number.isInteger(queueOrIndex)) {
+      requestedIndex = queueOrIndex;
+    }
+
+    let index = queue.findIndex(
+      item => getTrackId(item) === id
+    );
+
+    if (requestedIndex >= 0 && requestedIndex < queue.length) {
+      if (getTrackId(queue[requestedIndex]) === id) {
+        index = requestedIndex;
+      }
+    }
+
+    if (index < 0) {
+      queue.unshift(track);
+      index = 0;
+    }
+
+    state.queue = queue;
+    state.currentIndex = index;
+
+    return index;
+  }
+
+  /* =======================================================
      OFFLINE PLAYBACK
   ======================================================= */
 
-  async function playOfflineTrack(track, blob, index = -1) {
+  async function playOfflineTrack(track, blob, queueOrIndex = -1) {
     if (!track || typeof track !== "object") {
       return {
         success: false,
@@ -897,7 +1074,7 @@ button {
       };
     }
 
-    if (!(blob instanceof Blob) || blob.size === 0) {
+    if (!(blob instanceof Blob) || blob.size <= 0) {
       showMessage("Downloaded audio is unavailable.");
 
       return {
@@ -915,29 +1092,23 @@ button {
       };
     }
 
+    let newObjectUrl = null;
+
     try {
       audio.pause();
 
       releaseOfflineAudio();
 
-      currentOfflineObjectUrl = URL.createObjectURL(blob);
+      newObjectUrl = URL.createObjectURL(blob);
+
+      currentOfflineObjectUrl = newObjectUrl;
+      isOfflinePlayback = true;
 
       state.currentTrack = Object.assign({}, track, {
         offline: true
       });
 
-      const existingIndex = state.queue.findIndex(
-        item => getTrackId(item) === id
-      );
-
-      if (index >= 0 && index < state.queue.length) {
-        state.currentIndex = index;
-      } else if (existingIndex >= 0) {
-        state.currentIndex = existingIndex;
-      } else {
-        state.queue = [state.currentTrack];
-        state.currentIndex = 0;
-      }
+      prepareOfflineQueue(state.currentTrack, queueOrIndex);
 
       audio.src = currentOfflineObjectUrl;
       audio.load();
@@ -965,6 +1136,17 @@ button {
     } catch (error) {
       state.playing = false;
 
+      if (newObjectUrl && currentOfflineObjectUrl === newObjectUrl) {
+        audio.pause();
+
+        audio.removeAttribute("src");
+        audio.load();
+
+        releaseOfflineAudio();
+      }
+
+      isOfflinePlayback = false;
+
       updateDisplay();
 
       const message =
@@ -991,11 +1173,9 @@ button {
   ======================================================= */
 
   async function playTrackWithQueue(track, queue) {
-    const tracks = Array.isArray(queue) ? queue : [];
+    const tracks = normalizeQueue(queue);
 
-    state.queue = tracks.filter(
-      item => getTrackId(item)
-    );
+    state.queue = tracks;
 
     let index = state.queue.findIndex(
       item => getTrackId(item) === getTrackId(track)
@@ -1010,9 +1190,7 @@ button {
   }
 
   function setQueue(tracks, startTrackId = null) {
-    state.queue = Array.isArray(tracks)
-      ? tracks.filter(item => getTrackId(item))
-      : [];
+    state.queue = normalizeQueue(tracks);
 
     if (!state.queue.length) {
       state.currentIndex = -1;
@@ -1038,7 +1216,6 @@ button {
       );
     }
 
-    // Queue preparation does not start playback.
     broadcastState();
 
     return {
@@ -1069,6 +1246,76 @@ button {
     return {
       success: true
     };
+  }
+
+  /* =======================================================
+     QUEUE TRACK PLAYBACK
+  ======================================================= */
+
+  async function playQueueTrack(index) {
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= state.queue.length
+    ) {
+      return {
+        success: false,
+        error: "Invalid queue position."
+      };
+    }
+
+    const track = state.queue[index];
+
+    if (!track) {
+      return {
+        success: false,
+        error: "Queue track is unavailable."
+      };
+    }
+
+    /*
+     * When playing offline, never silently switch
+     * to streaming playback.
+     *
+     * Retrieve the next track directly from IndexedDB.
+     */
+
+    if (isOfflinePlayback) {
+      try {
+        const blob = await getOfflineAudioBlob(
+          getTrackId(track)
+        );
+
+        if (!blob) {
+          showMessage(
+            "This track is not downloaded for offline playback."
+          );
+
+          return {
+            success: false,
+            error: "Track is not downloaded."
+          };
+        }
+
+        return await playOfflineTrack(
+          track,
+          blob,
+          state.queue
+        );
+
+      } catch (error) {
+        showMessage(
+          error?.message || "Could not retrieve offline audio."
+        );
+
+        return {
+          success: false,
+          error: error?.message || "Offline retrieval failed."
+        };
+      }
+    }
+
+    return playTrack(track, index);
   }
 
   /* =======================================================
@@ -1122,7 +1369,7 @@ button {
     };
   }
 
-  function nextTrack() {
+  async function nextTrack() {
     if (!state.queue.length) {
       showMessage("Your queue is empty.");
 
@@ -1161,13 +1408,14 @@ button {
       }
     }
 
-    return playTrack(state.queue[nextIndex], nextIndex);
+    return playQueueTrack(nextIndex);
   }
 
-  function previousTrack() {
+  async function previousTrack() {
     if (!state.queue.length) {
       return {
-        success: false
+        success: false,
+        error: "Queue is empty."
       };
     }
 
@@ -1189,10 +1437,7 @@ button {
       }
     }
 
-    return playTrack(
-      state.queue[previousIndex],
-      previousIndex
-    );
+    return playQueueTrack(previousIndex);
   }
 
   function seek(seconds) {
@@ -1359,7 +1604,9 @@ button {
         result = playOfflineTrack(
           payload.track,
           payload.blob,
-          payload.index
+          Array.isArray(payload.queue)
+            ? payload.queue
+            : payload.index
         );
         break;
 
@@ -1419,7 +1666,10 @@ button {
         break;
 
       case "GET_PLAYER_STATE":
-        result = getState();
+        result = {
+          success: true,
+          state: getState()
+        };
         break;
 
       case "NAVIGATE":
@@ -1554,7 +1804,8 @@ button {
     showMessage(message);
 
     broadcast("PLAYER_ERROR", {
-      message: message
+      message: message,
+      offline: isOfflinePlayback
     });
 
     broadcastState();
@@ -1640,6 +1891,8 @@ button {
     getState,
     refreshState: broadcastState,
 
+    getOfflineAudioBlob,
+
     getAudioElement: () => audio
 
   });
@@ -1650,11 +1903,6 @@ button {
 
   frame.addEventListener("load", () => {
     elements.loading.classList.add("hidden");
-
-    /*
-     * Hide the iframe's duplicate mini-player.
-     * The persistent shell player remains visible.
-     */
 
     try {
       const frameDocument = frame.contentDocument;
@@ -1712,4 +1960,4 @@ button {
 </script>
 
 </body>
-  </html>
+        </html>
