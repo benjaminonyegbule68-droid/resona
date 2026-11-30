@@ -1,5 +1,5 @@
 /* =========================================================
-   RESONA LIBRARY v3.0.0
+   RESONA LIBRARY v3.1.0
    ---------------------------------------------------------
    Main sections:
    1. Streamed  - 20 most recent streamed tracks
@@ -10,13 +10,23 @@
    - localStorage: library metadata
    - IndexedDB: downloaded audio files
 
+   Offline playback:
+   - Library retrieves the stored Blob.
+   - Library sends the Blob to the Player.
+   - Player/Shell owns audio playback and Object URLs.
+
    Backend integration will be added later.
 ========================================================= */
 
 (function (window, document) {
     "use strict";
 
-    const VERSION = "3.0.0";
+    if (window.ResonaLibrary) {
+        console.warn("[Resona Library] Already initialized.");
+        return;
+    }
+
+    const VERSION = "3.1.0";
 
     const STORAGE_KEYS = {
         streamed: "resona_streamed_v3",
@@ -54,26 +64,46 @@
         try {
             return value ? JSON.parse(value) : fallback;
         } catch (error) {
-            console.warn("[Resona Library] Invalid stored data:", error);
+            console.warn(
+                "[Resona Library] Invalid stored data:",
+                error
+            );
+
             return fallback;
         }
     }
 
     function readStorage(key, fallback) {
         try {
-            return safeJSONParse(localStorage.getItem(key), fallback);
+            return safeJSONParse(
+                localStorage.getItem(key),
+                fallback
+            );
         } catch (error) {
-            console.error("[Resona Library] Storage read failed:", error);
+            console.error(
+                "[Resona Library] Storage read failed:",
+                error
+            );
+
             return fallback;
         }
     }
 
     function writeStorage(key, value) {
         try {
-            localStorage.setItem(key, JSON.stringify(value));
+            localStorage.setItem(
+                key,
+                JSON.stringify(value)
+            );
+
             return true;
+
         } catch (error) {
-            console.error("[Resona Library] Storage write failed:", error);
+            console.error(
+                "[Resona Library] Storage write failed:",
+                error
+            );
+
             return false;
         }
     }
@@ -94,7 +124,9 @@
 
     function normalizeTrack(track) {
         if (!track || typeof track !== "object") {
-            throw new Error("A valid track object is required.");
+            throw new Error(
+                "A valid track object is required."
+            );
         }
 
         const id = cleanText(
@@ -106,19 +138,31 @@
         );
 
         if (!id) {
-            throw new Error("Track is missing its ID.");
+            throw new Error(
+                "Track is missing its ID."
+            );
         }
 
         return {
             id: id,
-            title: cleanText(track.title || track.name || "Untitled", 200),
+
+            title: cleanText(
+                track.title || track.name || "Untitled",
+                200
+            ),
+
             artist: cleanText(
                 track.artist ||
                 track.artistName ||
                 "Unknown Artist",
                 200
             ),
-            album: cleanText(track.album || "", 200),
+
+            album: cleanText(
+                track.album || "",
+                200
+            ),
+
             artwork: cleanText(
                 track.artwork ||
                 track.cover ||
@@ -126,38 +170,70 @@
                 "",
                 2000
             ),
+
             audioUrl: cleanText(
                 track.audioUrl ||
+                track.audio_url ||
                 track.url ||
                 track.src ||
                 "",
                 3000
             ),
+
             duration: Number(track.duration) || 0,
-            genre: cleanText(track.genre || "", 100),
-            releaseDate: cleanText(track.releaseDate || "", 50),
+
+            genre: cleanText(
+                track.genre || "",
+                100
+            ),
+
+            releaseDate: cleanText(
+                track.releaseDate || "",
+                50
+            ),
+
             addedAt: Number(track.addedAt) || Date.now()
         };
     }
 
     function getStreamed() {
-        const tracks = readStorage(STORAGE_KEYS.streamed, []);
+        const tracks = readStorage(
+            STORAGE_KEYS.streamed,
+            []
+        );
+
         return Array.isArray(tracks) ? tracks : [];
     }
 
     function getDownloads() {
-        const tracks = readStorage(STORAGE_KEYS.downloads, []);
+        const tracks = readStorage(
+            STORAGE_KEYS.downloads,
+            []
+        );
+
         return Array.isArray(tracks) ? tracks : [];
     }
 
     function getPlaylists() {
-        const playlists = readStorage(STORAGE_KEYS.playlists, []);
-        return Array.isArray(playlists) ? playlists : [];
+        const playlists = readStorage(
+            STORAGE_KEYS.playlists,
+            []
+        );
+
+        return Array.isArray(playlists)
+            ? playlists
+            : [];
     }
 
     function getMetadata() {
-        const metadata = readStorage(STORAGE_KEYS.metadata, {});
-        return metadata && typeof metadata === "object" ? metadata : {};
+        const metadata = readStorage(
+            STORAGE_KEYS.metadata,
+            {}
+        );
+
+        return metadata && typeof metadata === "object"
+            ? metadata
+            : {};
     }
 
     function saveMetadata(track) {
@@ -165,11 +241,15 @@
 
         metadata[track.id] = track;
 
-        writeStorage(STORAGE_KEYS.metadata, metadata);
+        writeStorage(
+            STORAGE_KEYS.metadata,
+            metadata
+        );
     }
 
     function getTrackMetadata(trackId) {
         const metadata = getMetadata();
+
         return metadata[trackId] || null;
     }
 
@@ -180,7 +260,10 @@
     function openDatabase() {
         return new Promise(function (resolve, reject) {
             if (!("indexedDB" in window)) {
-                reject(new Error("IndexedDB is not supported."));
+                reject(
+                    new Error("IndexedDB is not supported.")
+                );
+
                 return;
             }
 
@@ -189,19 +272,29 @@
                 return;
             }
 
-            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            const request = indexedDB.open(
+                DB_NAME,
+                DB_VERSION
+            );
 
             request.onupgradeneeded = function (event) {
                 const db = event.target.result;
 
                 if (!db.objectStoreNames.contains(AUDIO_STORE)) {
-                    const store = db.createObjectStore(AUDIO_STORE, {
-                        keyPath: "trackId"
-                    });
+                    const store = db.createObjectStore(
+                        AUDIO_STORE,
+                        {
+                            keyPath: "trackId"
+                        }
+                    );
 
-                    store.createIndex("downloadedAt", "downloadedAt", {
-                        unique: false
-                    });
+                    store.createIndex(
+                        "downloadedAt",
+                        "downloadedAt",
+                        {
+                            unique: false
+                        }
+                    );
                 }
             };
 
@@ -219,7 +312,9 @@
             request.onerror = function () {
                 reject(
                     request.error ||
-                    new Error("Could not open offline storage.")
+                    new Error(
+                        "Could not open offline storage."
+                    )
                 );
             };
         });
@@ -233,13 +328,16 @@
                     "readwrite"
                 );
 
-                const store = transaction.objectStore(AUDIO_STORE);
+                const store = transaction.objectStore(
+                    AUDIO_STORE
+                );
 
                 store.put({
                     trackId: trackId,
                     audio: blob,
                     downloadedAt: Date.now(),
-                    contentType: blob.type || "application/octet-stream",
+                    contentType:
+                        blob.type || "application/octet-stream",
                     size: blob.size
                 });
 
@@ -257,7 +355,9 @@
                 transaction.onabort = function () {
                     reject(
                         transaction.error ||
-                        new Error("Audio storage transaction was aborted.")
+                        new Error(
+                            "Audio storage transaction was aborted."
+                        )
                     );
                 };
             });
@@ -298,7 +398,9 @@
                     "readwrite"
                 );
 
-                transaction.objectStore(AUDIO_STORE).delete(trackId);
+                transaction
+                    .objectStore(AUDIO_STORE)
+                    .delete(trackId);
 
                 transaction.oncomplete = function () {
                     resolve(true);
@@ -327,7 +429,6 @@
 
             let streamed = getStreamed();
 
-            // Remove an older occurrence of the same track.
             streamed = streamed.filter(function (item) {
                 return item.id !== track.id;
             });
@@ -337,7 +438,10 @@
                 streamedAt: Date.now()
             });
 
-            streamed = streamed.slice(0, MAX_STREAMED);
+            streamed = streamed.slice(
+                0,
+                MAX_STREAMED
+            );
 
             const saved = writeStorage(
                 STORAGE_KEYS.streamed,
@@ -345,7 +449,9 @@
             );
 
             if (!saved) {
-                throw new Error("Could not save streaming history.");
+                throw new Error(
+                    "Could not save streaming history."
+                );
             }
 
             dispatch("resona:streamed-updated", {
@@ -356,7 +462,11 @@
             return true;
 
         } catch (error) {
-            console.error("[Resona Library] Stream recording failed:", error);
+            console.error(
+                "[Resona Library] Stream recording failed:",
+                error
+            );
+
             return false;
         }
     }
@@ -366,7 +476,12 @@
     }
 
     function clearStreamed() {
-        writeStorage(STORAGE_KEYS.streamed, []);
+        const saved = writeStorage(
+            STORAGE_KEYS.streamed,
+            []
+        );
+
+        if (!saved) return false;
 
         dispatch("resona:streamed-updated", {
             tracks: []
@@ -391,11 +506,15 @@
             }
 
             if (audioBlob.size === 0) {
-                throw new Error("The supplied audio file is empty.");
+                throw new Error(
+                    "The supplied audio file is empty."
+                );
             }
 
-            // Save actual audio first.
-            await saveAudioFile(track.id, audioBlob);
+            await saveAudioFile(
+                track.id,
+                audioBlob
+            );
 
             let downloads = getDownloads();
 
@@ -407,7 +526,8 @@
                 ...track,
                 downloadedAt: Date.now(),
                 size: audioBlob.size,
-                contentType: audioBlob.type || "audio/mpeg",
+                contentType:
+                    audioBlob.type || "audio/mpeg",
                 status: "downloaded"
             };
 
@@ -421,10 +541,17 @@
                 downloads.unshift(downloadRecord);
             }
 
-            if (!writeStorage(STORAGE_KEYS.downloads, downloads)) {
-                // Avoid leaving an untracked audio file behind.
+            if (
+                !writeStorage(
+                    STORAGE_KEYS.downloads,
+                    downloads
+                )
+            ) {
                 await removeAudioFile(track.id);
-                throw new Error("Could not save download information.");
+
+                throw new Error(
+                    "Could not save download information."
+                );
             }
 
             saveMetadata(track);
@@ -440,7 +567,10 @@
             };
 
         } catch (error) {
-            console.error("[Resona Library] Download failed:", error);
+            console.error(
+                "[Resona Library] Download failed:",
+                error
+            );
 
             return {
                 success: false,
@@ -455,18 +585,27 @@
 
     function isDownloaded(trackId) {
         return getDownloads().some(function (track) {
-            return track.id === trackId;
+            return (
+                track.id === trackId &&
+                track.status !== "missing-audio"
+            );
         });
     }
 
     async function getOfflineAudio(trackId) {
         if (!isDownloaded(trackId)) {
-            throw new Error("This track is not in your Downloads.");
+            throw new Error(
+                "This track is not available in Downloads."
+            );
         }
 
         const result = await getAudioFile(trackId);
 
-        if (!result || !result.audio) {
+        if (
+            !result ||
+            !(result.audio instanceof Blob) ||
+            result.audio.size <= 0
+        ) {
             throw new Error(
                 "The audio file is missing. Download this track again."
             );
@@ -475,44 +614,107 @@
         return result.audio;
     }
 
-    async function playOffline(trackId) {
+    /* =====================================================
+       OFFLINE PLAYBACK DATA
+
+       Returns the track and its actual stored Blob.
+
+       No Object URL is created here.
+       The playback engine owns Object URLs.
+    ===================================================== */
+
+    async function getOfflinePlaybackData(trackId) {
+        trackId = cleanText(trackId, 200);
+
+        if (!trackId) {
+            throw new Error(
+                "A track ID is required."
+            );
+        }
+
         const track = getDownloads().find(function (item) {
             return item.id === trackId;
         });
 
         if (!track) {
-            throw new Error("Track is not downloaded.");
+            throw new Error(
+                "Track is not downloaded."
+            );
         }
 
         const audioBlob = await getOfflineAudio(trackId);
-        const objectUrl = URL.createObjectURL(audioBlob);
-
-        dispatch("resona:offline-play-request", {
-            track: track,
-            audioBlob: audioBlob,
-            audioUrl: objectUrl
-        });
 
         return {
             track: track,
-            blob: audioBlob,
-            url: objectUrl
+            blob: audioBlob
         };
+    }
+
+    /* =====================================================
+       OFFLINE PLAYBACK REQUEST
+
+       Library sends the Blob to the Player.
+       The Player forwards it to the Shell.
+    ===================================================== */
+
+    async function playOffline(trackId) {
+        try {
+            const playbackData =
+                await getOfflinePlaybackData(trackId);
+
+            const request = {
+                track: playbackData.track,
+                audioBlob: playbackData.blob
+            };
+
+            dispatch(
+                "resona:offline-play-request",
+                request
+            );
+
+            return {
+                success: true,
+                track: playbackData.track,
+                blob: playbackData.blob
+            };
+
+        } catch (error) {
+            console.error(
+                "[Resona Library] Offline playback request failed:",
+                error
+            );
+
+            throw error;
+        }
     }
 
     async function removeDownload(trackId) {
         try {
-            // Remove only the offline audio and download record.
-            // Playlist references are deliberately preserved.
+            trackId = cleanText(trackId, 200);
+
+            if (!trackId) {
+                throw new Error(
+                    "A track ID is required."
+                );
+            }
 
             await removeAudioFile(trackId);
 
-            const downloads = getDownloads().filter(function (track) {
-                return track.id !== trackId;
-            });
+            const downloads = getDownloads().filter(
+                function (track) {
+                    return track.id !== trackId;
+                }
+            );
 
-            if (!writeStorage(STORAGE_KEYS.downloads, downloads)) {
-                throw new Error("Could not update download information.");
+            if (
+                !writeStorage(
+                    STORAGE_KEYS.downloads,
+                    downloads
+                )
+            ) {
+                throw new Error(
+                    "Could not update download information."
+                );
             }
 
             dispatch("resona:downloads-updated", {
@@ -523,25 +725,48 @@
             return true;
 
         } catch (error) {
-            console.error("[Resona Library] Download removal failed:", error);
+            console.error(
+                "[Resona Library] Download removal failed:",
+                error
+            );
+
             return false;
         }
     }
 
     async function clearDownloads() {
-        const downloads = getDownloads();
+        try {
+            const downloads = getDownloads();
 
-        for (const track of downloads) {
-            await removeAudioFile(track.id);
+            for (const track of downloads) {
+                await removeAudioFile(track.id);
+            }
+
+            if (
+                !writeStorage(
+                    STORAGE_KEYS.downloads,
+                    []
+                )
+            ) {
+                throw new Error(
+                    "Could not clear download information."
+                );
+            }
+
+            dispatch("resona:downloads-updated", {
+                downloads: []
+            });
+
+            return true;
+
+        } catch (error) {
+            console.error(
+                "[Resona Library] Clear downloads failed:",
+                error
+            );
+
+            return false;
         }
-
-        writeStorage(STORAGE_KEYS.downloads, []);
-
-        dispatch("resona:downloads-updated", {
-            downloads: []
-        });
-
-        return true;
     }
 
     /* =====================================================
@@ -557,19 +782,26 @@
         name = cleanText(name, 100);
 
         if (!name) {
-            throw new Error("Playlist name is required.");
+            throw new Error(
+                "Playlist name is required."
+            );
         }
 
         let playlists = getPlaylists();
 
         if (playlists.length >= MAX_PLAYLISTS) {
-            throw new Error("You have reached the playlist limit.");
+            throw new Error(
+                "You have reached the playlist limit."
+            );
         }
 
         const playlist = {
             id: createId("playlist"),
             name: name,
-            description: cleanText(description || "", 500),
+            description: cleanText(
+                description || "",
+                500
+            ),
             tracks: [],
             createdAt: Date.now(),
             updatedAt: Date.now()
@@ -577,8 +809,15 @@
 
         playlists.unshift(playlist);
 
-        if (!writeStorage(STORAGE_KEYS.playlists, playlists)) {
-            throw new Error("Could not save playlist.");
+        if (
+            !writeStorage(
+                STORAGE_KEYS.playlists,
+                playlists
+            )
+        ) {
+            throw new Error(
+                "Could not save playlist."
+            );
         }
 
         dispatch("resona:playlists-updated", {
@@ -603,16 +842,23 @@
         });
 
         if (index === -1) {
-            throw new Error("Playlist not found.");
+            throw new Error(
+                "Playlist not found."
+            );
         }
 
         changes = changes || {};
 
         if (typeof changes.name === "string") {
-            const name = cleanText(changes.name, 100);
+            const name = cleanText(
+                changes.name,
+                100
+            );
 
             if (!name) {
-                throw new Error("Playlist name cannot be empty.");
+                throw new Error(
+                    "Playlist name cannot be empty."
+                );
             }
 
             playlists[index].name = name;
@@ -627,8 +873,15 @@
 
         playlists[index].updatedAt = Date.now();
 
-        if (!writeStorage(STORAGE_KEYS.playlists, playlists)) {
-            throw new Error("Could not update playlist.");
+        if (
+            !writeStorage(
+                STORAGE_KEYS.playlists,
+                playlists
+            )
+        ) {
+            throw new Error(
+                "Could not update playlist."
+            );
         }
 
         dispatch("resona:playlists-updated", {
@@ -640,11 +893,20 @@
     }
 
     function deletePlaylist(playlistId) {
-        const playlists = getPlaylists().filter(function (playlist) {
-            return playlist.id !== playlistId;
-        });
+        const playlists = getPlaylists().filter(
+            function (playlist) {
+                return playlist.id !== playlistId;
+            }
+        );
 
-        writeStorage(STORAGE_KEYS.playlists, playlists);
+        if (
+            !writeStorage(
+                STORAGE_KEYS.playlists,
+                playlists
+            )
+        ) {
+            return false;
+        }
 
         dispatch("resona:playlists-updated", {
             playlists: playlists
@@ -657,10 +919,11 @@
         const playlist = getPlaylist(playlistId);
 
         if (!playlist) {
-            throw new Error("Playlist not found.");
+            throw new Error(
+                "Playlist not found."
+            );
         }
 
-        // Only downloaded tracks may be added.
         if (!isDownloaded(trackId)) {
             throw new Error(
                 "Download this song before adding it to a playlist."
@@ -671,8 +934,13 @@
             return false;
         }
 
-        if (playlist.tracks.length >= MAX_TRACKS_PER_PLAYLIST) {
-            throw new Error("This playlist has reached its track limit.");
+        if (
+            playlist.tracks.length >=
+            MAX_TRACKS_PER_PLAYLIST
+        ) {
+            throw new Error(
+                "This playlist has reached its track limit."
+            );
         }
 
         let playlists = getPlaylists();
@@ -684,13 +952,23 @@
 
             return {
                 ...item,
-                tracks: [...item.tracks, trackId],
+                tracks: [
+                    ...item.tracks,
+                    trackId
+                ],
                 updatedAt: Date.now()
             };
         });
 
-        if (!writeStorage(STORAGE_KEYS.playlists, playlists)) {
-            throw new Error("Could not update playlist.");
+        if (
+            !writeStorage(
+                STORAGE_KEYS.playlists,
+                playlists
+            )
+        ) {
+            throw new Error(
+                "Could not update playlist."
+            );
         }
 
         dispatch("resona:playlists-updated", {
@@ -711,14 +989,23 @@
 
             return {
                 ...playlist,
-                tracks: playlist.tracks.filter(function (id) {
-                    return id !== trackId;
-                }),
+                tracks: playlist.tracks.filter(
+                    function (id) {
+                        return id !== trackId;
+                    }
+                ),
                 updatedAt: Date.now()
             };
         });
 
-        writeStorage(STORAGE_KEYS.playlists, playlists);
+        if (
+            !writeStorage(
+                STORAGE_KEYS.playlists,
+                playlists
+            )
+        ) {
+            return false;
+        }
 
         dispatch("resona:playlists-updated", {
             playlists: playlists,
@@ -732,14 +1019,17 @@
         const playlist = getPlaylist(playlistId);
 
         if (!playlist) {
-            throw new Error("Playlist not found.");
+            throw new Error(
+                "Playlist not found."
+            );
         }
 
         if (!Array.isArray(trackIds)) {
-            throw new Error("A track ID array is required.");
+            throw new Error(
+                "A track ID array is required."
+            );
         }
 
-        // Ensure the new order contains exactly the existing IDs.
         const existing = playlist.tracks;
 
         const valid =
@@ -750,7 +1040,9 @@
             });
 
         if (!valid) {
-            throw new Error("Invalid playlist order.");
+            throw new Error(
+                "Invalid playlist order."
+            );
         }
 
         let playlists = getPlaylists();
@@ -767,7 +1059,16 @@
             };
         });
 
-        writeStorage(STORAGE_KEYS.playlists, playlists);
+        if (
+            !writeStorage(
+                STORAGE_KEYS.playlists,
+                playlists
+            )
+        ) {
+            throw new Error(
+                "Could not save playlist order."
+            );
+        }
 
         dispatch("resona:playlists-updated", {
             playlists: playlists,
@@ -788,11 +1089,17 @@
         const metadata = getMetadata();
 
         return playlist.tracks.map(function (trackId) {
-            const downloaded = downloads.find(function (track) {
-                return track.id === trackId;
-            });
+            const downloaded = downloads.find(
+                function (track) {
+                    return (
+                        track.id === trackId &&
+                        track.status !== "missing-audio"
+                    );
+                }
+            );
 
-            const track = downloaded || metadata[trackId];
+            const track =
+                downloaded || metadata[trackId];
 
             if (!track) {
                 return {
@@ -832,7 +1139,10 @@
     ===================================================== */
 
     function searchLibrary(query) {
-        query = cleanText(query, 200).toLowerCase();
+        query = cleanText(
+            query,
+            200
+        ).toLowerCase();
 
         if (!query) {
             return {
@@ -844,18 +1154,32 @@
 
         function matches(track) {
             return (
-                String(track.title || "").toLowerCase().includes(query) ||
-                String(track.artist || "").toLowerCase().includes(query) ||
-                String(track.album || "").toLowerCase().includes(query)
+                String(track.title || "")
+                    .toLowerCase()
+                    .includes(query) ||
+
+                String(track.artist || "")
+                    .toLowerCase()
+                    .includes(query) ||
+
+                String(track.album || "")
+                    .toLowerCase()
+                    .includes(query)
             );
         }
 
         return {
             streamed: getStreamed().filter(matches),
+
             downloads: getDownloads().filter(matches),
-            playlists: getPlaylists().filter(function (playlist) {
-                return playlist.name.toLowerCase().includes(query);
-            })
+
+            playlists: getPlaylists().filter(
+                function (playlist) {
+                    return String(playlist.name || "")
+                        .toLowerCase()
+                        .includes(query);
+                }
+            )
         };
     }
 
@@ -872,23 +1196,37 @@
 
         let browserEstimate = null;
 
-        if (navigator.storage && navigator.storage.estimate) {
+        if (
+            navigator.storage &&
+            navigator.storage.estimate
+        ) {
             try {
-                browserEstimate = await navigator.storage.estimate();
+                browserEstimate =
+                    await navigator.storage.estimate();
+
             } catch (error) {
-                console.warn("Storage estimate unavailable.");
+                console.warn(
+                    "[Resona Library] Storage estimate unavailable."
+                );
             }
         }
 
         return {
             downloadCount: getDownloads().length,
+
             totalAudioBytes: totalBytes,
+
             totalAudioMB: Number(
-                (totalBytes / (1024 * 1024)).toFixed(2)
+                (
+                    totalBytes /
+                    (1024 * 1024)
+                ).toFixed(2)
             ),
+
             browserUsage: browserEstimate
                 ? browserEstimate.usage
                 : null,
+
             browserQuota: browserEstimate
                 ? browserEstimate.quota
                 : null
@@ -913,7 +1251,9 @@
 
     function importLibrary(data) {
         if (!data || typeof data !== "object") {
-            throw new Error("Invalid library backup.");
+            throw new Error(
+                "Invalid library backup."
+            );
         }
 
         if (
@@ -921,46 +1261,117 @@
             !Array.isArray(data.downloads) ||
             !Array.isArray(data.playlists)
         ) {
-            throw new Error("Backup is missing required library sections.");
+            throw new Error(
+                "Backup is missing required library sections."
+            );
         }
 
         const streamed = data.streamed
             .slice(0, MAX_STREAMED)
             .map(normalizeTrack);
 
-        const downloads = data.downloads.map(function (item) {
-            const track = normalizeTrack(item);
+        const downloads = data.downloads.map(
+            function (item) {
+                const track = normalizeTrack(item);
 
-            return {
-                ...track,
-                downloadedAt: Number(item.downloadedAt) || Date.now(),
-                size: Number(item.size) || 0,
-                contentType: cleanText(item.contentType || "", 100),
-                status: "missing-audio"
-            };
-        });
+                return {
+                    ...track,
+
+                    downloadedAt:
+                        Number(item.downloadedAt) ||
+                        Date.now(),
+
+                    size: Number(item.size) || 0,
+
+                    contentType: cleanText(
+                        item.contentType || "",
+                        100
+                    ),
+
+                    status: "missing-audio"
+                };
+            }
+        );
 
         const playlists = data.playlists
             .slice(0, MAX_PLAYLISTS)
             .map(function (playlist) {
                 return {
-                    id: cleanText(playlist.id, 200) || createId("playlist"),
-                    name: cleanText(playlist.name, 100) || "Imported Playlist",
-                    description: cleanText(playlist.description, 500),
+                    id:
+                        cleanText(playlist.id, 200) ||
+                        createId("playlist"),
+
+                    name:
+                        cleanText(playlist.name, 100) ||
+                        "Imported Playlist",
+
+                    description: cleanText(
+                        playlist.description,
+                        500
+                    ),
+
                     tracks: Array.isArray(playlist.tracks)
-                        ? playlist.tracks.slice(0, MAX_TRACKS_PER_PLAYLIST)
+                        ? playlist.tracks.slice(
+                            0,
+                            MAX_TRACKS_PER_PLAYLIST
+                        )
                         : [],
-                    createdAt: Number(playlist.createdAt) || Date.now(),
+
+                    createdAt:
+                        Number(playlist.createdAt) ||
+                        Date.now(),
+
                     updatedAt: Date.now()
                 };
             });
 
-        writeStorage(STORAGE_KEYS.streamed, streamed);
-        writeStorage(STORAGE_KEYS.downloads, downloads);
-        writeStorage(STORAGE_KEYS.playlists, playlists);
+        if (
+            !writeStorage(
+                STORAGE_KEYS.streamed,
+                streamed
+            )
+        ) {
+            throw new Error(
+                "Could not import streaming history."
+            );
+        }
 
-        if (data.metadata && typeof data.metadata === "object") {
-            writeStorage(STORAGE_KEYS.metadata, data.metadata);
+        if (
+            !writeStorage(
+                STORAGE_KEYS.downloads,
+                downloads
+            )
+        ) {
+            throw new Error(
+                "Could not import download information."
+            );
+        }
+
+        if (
+            !writeStorage(
+                STORAGE_KEYS.playlists,
+                playlists
+            )
+        ) {
+            throw new Error(
+                "Could not import playlists."
+            );
+        }
+
+        if (
+            data.metadata &&
+            typeof data.metadata === "object"
+        ) {
+            if (
+                !writeStorage(
+                    STORAGE_KEYS.metadata,
+                    data.metadata
+                )
+            ) {
+                throw new Error(
+                    "Could not import track metadata."
+                );
+            }
         }
 
         dispatch("resona:library-imported", {
@@ -1001,7 +1412,9 @@
             initialized = true;
 
             console.log(
-                "[Resona Library] v" + VERSION + " initialized."
+                "[Resona Library] v" +
+                VERSION +
+                " initialized."
             );
 
             dispatch("resona:library-ready", {
@@ -1028,9 +1441,11 @@
     const ResonaLibrary = {
 
         version: VERSION,
+
         init: init,
 
         // Main sections
+
         getRecentStreams: getRecentStreams,
         recordStream: recordStream,
         clearStreamed: clearStreamed,
@@ -1040,7 +1455,9 @@
         removeDownload: removeDownload,
         clearDownloads: clearDownloads,
         isDownloaded: isDownloaded,
+
         getOfflineAudio: getOfflineAudio,
+        getOfflinePlaybackData: getOfflinePlaybackData,
         playOffline: playOffline,
 
         getPlaylists: getPlaylists,
@@ -1054,24 +1471,29 @@
         getPlaylistTracks: getPlaylistTracks,
 
         // Playback and discovery
+
         requestPlay: requestPlay,
         search: searchLibrary,
 
         // Information and backups
+
         getSummary: getSummary,
         getStorageInfo: getStorageInfo,
         exportLibrary: exportLibrary,
         importLibrary: importLibrary,
 
         // Compatibility helpers
+
         getHistory: getRecentStreams,
         addToHistory: recordStream,
         getSavedTracks: getDownloadsList,
+
         getLikedTracks: function () {
             return [];
         },
 
         // Metadata
+
         getTrackMetadata: getTrackMetadata
     };
 
@@ -1080,9 +1502,13 @@
     // Previous versions may use this global name.
     window.ResonaLib = ResonaLibrary;
 
-    // Start the library when the script loads.
+    // Start the Library when the script loads.
+
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", init);
+        document.addEventListener(
+            "DOMContentLoaded",
+            init
+        );
     } else {
         init();
     }
