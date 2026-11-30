@@ -1,18 +1,19 @@
 /* =========================================================
    RESONA — SHARED UI UTILITIES
    File: js/ui.js
+   Version: 2.0.0
 
    Features:
-   - Safe HTML escaping
-   - Notifications and toast messages
+   - Safe HTML and DOM helpers
+   - Safe URL and image handling
+   - Toast notifications
    - Loading and empty states
-   - Modal dialogs
-   - Number, date, and duration formatting
-   - Image fallbacks
+   - Accessible stacked modal dialogs
+   - Confirmation dialogs
+   - Number, date and duration formatting
    - Track-card rendering
    - Button loading states
-   - Accessible DOM helpers
-   - Confirmation dialogs
+   - Accessibility announcements
 
    Public API:
    window.ResonaUI
@@ -27,24 +28,29 @@
   }
 
   const activeToasts = new Map();
-  const activeModals = new Set();
+  const activeModals = [];
 
   let toastContainer = null;
-  let modalContainer = null;
   let toastCounter = 0;
 
   const DEFAULTS = {
     toastDuration: 3500,
     maxVisibleToasts: 5,
+
     imageFallback:
       "data:image/svg+xml;charset=UTF-8," +
       encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320"><rect width="320" height="320" fill="#171717"/><circle cx="160" cy="128" r="48" fill="#b9913b" opacity=".35"/><path d="M105 215c0-30 25-54 55-54s55 24 55 54" fill="#b9913b" opacity=".35"/><text x="160" y="270" fill="#d5b56a" font-family="Arial,sans-serif" font-size="20" text-anchor="middle">RESONA</text></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">' +
+        '<rect width="320" height="320" fill="#171717"/>' +
+        '<circle cx="160" cy="128" r="48" fill="#b9913b" opacity=".35"/>' +
+        '<path d="M105 215c0-30 25-54 55-54s55 24 55 54" fill="#b9913b" opacity=".35"/>' +
+        '<text x="160" y="270" fill="#d5b56a" font-family="Arial,sans-serif" font-size="20" text-anchor="middle">RESONA</text>' +
+        '</svg>'
       )
   };
 
   /* =========================================================
-     BASIC HELPERS
+     BASIC DOM HELPERS
      ========================================================= */
 
   function $(selector, root) {
@@ -59,7 +65,6 @@
 
   function createElement(tag, attributes, children) {
     const element = document.createElement(tag);
-
     const attrs = attributes || {};
 
     Object.keys(attrs).forEach(function (key) {
@@ -69,21 +74,97 @@
         return;
       }
 
+      const lowerKey = key.toLowerCase();
+
+      // Never allow HTML injection through this helper.
+      if (
+        lowerKey === "innerhtml" ||
+        lowerKey === "outerhtml" ||
+        lowerKey === "srcdoc" ||
+        lowerKey === "insertadjacenthtml"
+      ) {
+        return;
+      }
+
+      // Event handlers must be actual functions.
+      if (lowerKey.startsWith("on")) {
+        if (typeof value === "function") {
+          element.addEventListener(
+            lowerKey.slice(2),
+            value
+          );
+        }
+
+        return;
+      }
+
       if (key === "className") {
         element.className = String(value);
-      } else if (key === "textContent") {
+        return;
+      }
+
+      if (key === "textContent") {
         element.textContent = String(value);
-      } else if (key === "htmlFor") {
+        return;
+      }
+
+      if (key === "htmlFor") {
         element.htmlFor = String(value);
-      } else if (key === "dataset" && typeof value === "object") {
+        return;
+      }
+
+      if (key === "dataset" && typeof value === "object") {
         Object.keys(value).forEach(function (dataKey) {
-          element.dataset[dataKey] = String(value[dataKey]);
+          if (value[dataKey] !== undefined && value[dataKey] !== null) {
+            element.dataset[dataKey] = String(value[dataKey]);
+          }
         });
-      } else if (key === "style" && typeof value === "object") {
+
+        return;
+      }
+
+      if (key === "style" && typeof value === "object") {
         Object.assign(element.style, value);
-      } else if (key.startsWith("on") && typeof value === "function") {
-        element.addEventListener(key.slice(2).toLowerCase(), value);
-      } else if (key in element && key !== "srcdoc") {
+        return;
+      }
+
+      // Validate URLs before assigning them.
+      if (lowerKey === "href") {
+        const safe = safeURL(String(value));
+
+        if (safe) {
+          element.setAttribute("href", safe);
+        }
+
+        return;
+      }
+
+      if (lowerKey === "src") {
+        const safe = element.tagName === "IMG"
+          ? safeImageURL(String(value))
+          : safeURL(String(value));
+
+        if (safe) {
+          element.setAttribute("src", safe);
+        }
+
+        return;
+      }
+
+      if (
+        lowerKey === "action" ||
+        lowerKey === "formaction"
+      ) {
+        const safe = safeURL(String(value));
+
+        if (safe) {
+          element.setAttribute(key, safe);
+        }
+
+        return;
+      }
+
+      if (key in element) {
         try {
           element[key] = value;
         } catch (_) {
@@ -95,12 +176,20 @@
     });
 
     if (children !== undefined && children !== null) {
-      const items = Array.isArray(children) ? children : [children];
+      const items = Array.isArray(children)
+        ? children
+        : [children];
 
       items.forEach(function (child) {
-        if (child instanceof Node) {
+        if (
+          typeof Node !== "undefined" &&
+          child instanceof Node
+        ) {
           element.appendChild(child);
-        } else if (child !== undefined && child !== null) {
+        } else if (
+          child !== undefined &&
+          child !== null
+        ) {
           element.appendChild(
             document.createTextNode(String(child))
           );
@@ -167,10 +256,13 @@
   function throttle(callback, delay) {
     let lastRun = 0;
     let timer = null;
+    let latestContext;
+    let latestArgs;
 
     return function () {
-      const context = this;
-      const args = arguments;
+      latestContext = this;
+      latestArgs = arguments;
+
       const now = Date.now();
       const wait = Math.max(0, Number(delay) || 0);
       const remaining = wait - (now - lastRun);
@@ -179,16 +271,22 @@
         clearTimeout(timer);
         timer = null;
         lastRun = now;
-        callback.apply(context, args);
+
+        callback.apply(latestContext, latestArgs);
       } else if (!timer) {
         timer = setTimeout(function () {
           timer = null;
           lastRun = Date.now();
-          callback.apply(context, args);
+
+          callback.apply(latestContext, latestArgs);
         }, remaining);
       }
     };
   }
+
+  /* =========================================================
+     FORMATTING
+     ========================================================= */
 
   function formatNumber(value) {
     const number = Number(value);
@@ -211,7 +309,8 @@
     const minutes = Math.floor((total % 3600) / 60);
     const remainingSeconds = total % 60;
 
-    const paddedSeconds = String(remainingSeconds).padStart(2, "0");
+    const paddedSeconds = String(remainingSeconds)
+      .padStart(2, "0");
 
     if (hours > 0) {
       return (
@@ -259,6 +358,7 @@
     }
 
     const difference = date.getTime() - Date.now();
+
     const seconds = Math.round(difference / 1000);
     const minutes = Math.round(seconds / 60);
     const hours = Math.round(minutes / 60);
@@ -288,6 +388,10 @@
 
     return formatDate(date);
   }
+
+  /* =========================================================
+     TRACK HELPERS
+     ========================================================= */
 
   function getTrackId(track) {
     if (!track || typeof track !== "object") {
@@ -347,12 +451,14 @@
 
     const artwork =
       track.artwork ||
+      track.artwork_url ||
+      track.album_artwork_url ||
       track.cover ||
       track.cover_url ||
+      track.cover_art_url ||
       track.coverUrl ||
       track.image ||
       track.image_url ||
-      track.artwork_url ||
       track.thumbnail;
 
     if (typeof artwork === "string" && artwork.trim()) {
@@ -388,6 +494,10 @@
 
     const raw = value.trim();
 
+    if (/[\u0000-\u001F\u007F]/.test(raw)) {
+      return "";
+    }
+
     if (/^(javascript|vbscript|file):/i.test(raw)) {
       return "";
     }
@@ -409,6 +519,12 @@
         return "";
       }
 
+      // Do not allow URLs containing embedded credentials.
+      if (parsed.username || parsed.password) {
+        return "";
+      }
+
+      // Prevent insecure external HTTP requests on HTTPS pages.
       if (
         window.location.protocol === "https:" &&
         parsed.protocol === "http:" &&
@@ -476,6 +592,23 @@
   }
 
   /* =========================================================
+     SHARED STYLE HELPERS
+     ========================================================= */
+
+  function addStyle(id, css) {
+    if (document.getElementById(id)) {
+      return;
+    }
+
+    const style = document.createElement("style");
+
+    style.id = id;
+    style.textContent = css;
+
+    document.head.appendChild(style);
+  }
+
+  /* =========================================================
      TOAST NOTIFICATIONS
      ========================================================= */
 
@@ -503,21 +636,16 @@
       "aria-live": "polite"
     });
 
-    document.body.appendChild(toastContainer);
+    (document.body || document.documentElement)
+      .appendChild(toastContainer);
 
     return toastContainer;
   }
 
   function ensureToastStyles() {
-    if (document.getElementById("resona-ui-toast-styles")) {
-      return;
-    }
-
-    const style = document.createElement("style");
-
-    style.id = "resona-ui-toast-styles";
-
-    style.textContent = `
+    addStyle(
+      "resona-ui-toast-styles",
+      `
       .resona-toast-container {
         position: fixed;
         z-index: 99990;
@@ -537,9 +665,9 @@
         padding: 14px 16px;
         color: #f7f4ed;
         background: #191919;
-        border: 1px solid rgba(213, 181, 106, .32);
+        border: 1px solid rgba(213,181,106,.32);
         border-radius: 14px;
-        box-shadow: 0 12px 36px rgba(0, 0, 0, .32);
+        box-shadow: 0 12px 36px rgba(0,0,0,.32);
         font: inherit;
         font-size: 14px;
         line-height: 1.5;
@@ -592,9 +720,8 @@
           transition: none;
         }
       }
-    `;
-
-    document.head.appendChild(style);
+      `
+    );
   }
 
   function dismissToast(id) {
@@ -606,11 +733,15 @@
 
     activeToasts.delete(id);
 
+    if (toast.timer) {
+      clearTimeout(toast.timer);
+    }
+
     toast.element.classList.remove("is-visible");
 
     setTimeout(function () {
       if (toast.element.parentNode) {
-        toast.element.parentNode.removeChild(toast.element);
+        toast.element.remove();
       }
     }, 220);
 
@@ -624,9 +755,7 @@
 
     const container = ensureToastContainer();
 
-    while (
-      activeToasts.size >= DEFAULTS.maxVisibleToasts
-    ) {
+    while (activeToasts.size >= DEFAULTS.maxVisibleToasts) {
       const oldestId = activeToasts.keys().next().value;
 
       if (oldestId === undefined) {
@@ -658,8 +787,6 @@
       textContent: normalizeText(message, "")
     });
 
-    element.appendChild(messageElement);
-
     const closeButton = createElement("button", {
       type: "button",
       className: "resona-toast__close",
@@ -671,6 +798,7 @@
       dismissToast(id);
     });
 
+    element.appendChild(messageElement);
     element.appendChild(closeButton);
     container.appendChild(element);
 
@@ -681,28 +809,29 @@
           Number(settings.duration) || DEFAULTS.toastDuration
         );
 
-    const timer = duration
-      ? setTimeout(function () {
-          dismissToast(id);
-        }, duration)
-      : null;
-
-    activeToasts.set(id, {
+    const record = {
       element: element,
-      timer: timer
-    });
+      timer: null
+    };
+
+    if (duration > 0) {
+      record.timer = setTimeout(function () {
+        dismissToast(id);
+      }, duration);
+    }
+
+    activeToasts.set(id, record);
 
     requestAnimationFrame(function () {
-      element.classList.add("is-visible");
+      if (element.isConnected) {
+        element.classList.add("is-visible");
+      }
     });
 
     return {
       id: id,
-      dismiss: function () {
-        if (timer) {
-          clearTimeout(timer);
-        }
 
+      dismiss: function () {
         return dismissToast(id);
       }
     };
@@ -736,10 +865,109 @@
      LOADING AND EMPTY STATES
      ========================================================= */
 
-  function showLoading(target, options) {
-    const element = typeof target === "string"
+  function ensureLoadingStyles() {
+    addStyle(
+      "resona-ui-loading-styles",
+      `
+      .resona-loading,
+      .resona-empty-state {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 140px;
+        padding: 28px 18px;
+        text-align: center;
+        color: #bdb8ad;
+      }
+
+      .resona-loading__spinner {
+        width: 28px;
+        height: 28px;
+        border: 3px solid rgba(213,181,106,.2);
+        border-top-color: #d5b56a;
+        border-radius: 50%;
+        animation: resona-spin .75s linear infinite;
+      }
+
+      .resona-loading__label {
+        font-size: 14px;
+      }
+
+      .resona-empty-state__icon {
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        color: #d5b56a;
+        background: rgba(213,181,106,.1);
+        font-size: 22px;
+        font-weight: 700;
+      }
+
+      .resona-empty-state__title {
+        margin: 0;
+        color: #f4f0e8;
+        font-size: 18px;
+      }
+
+      .resona-empty-state__message {
+        max-width: 440px;
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+
+      @keyframes resona-spin {
+        to { transform: rotate(360deg); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .resona-loading__spinner {
+          animation: none;
+        }
+      }
+      `
+    );
+  }
+
+  function resolveTarget(target) {
+    return typeof target === "string"
       ? $(target)
       : target;
+  }
+
+  function clearState(target) {
+    const element = resolveTarget(target);
+
+    if (!element) {
+      return false;
+    }
+
+    element.querySelectorAll(
+      ":scope > .resona-loading, " +
+      ":scope > .resona-empty-state"
+    ).forEach(function (state) {
+      state.remove();
+    });
+
+    element.removeAttribute("aria-busy");
+
+    return true;
+  }
+
+  function prepareStateTarget(element, settings) {
+    if (!settings.preserveContent) {
+      element.replaceChildren();
+    } else {
+      clearState(element);
+    }
+  }
+
+  function showLoading(target, options) {
+    const element = resolveTarget(target);
 
     if (!element) {
       return false;
@@ -747,7 +975,11 @@
 
     const settings = options || {};
 
+    ensureLoadingStyles();
+
     element.setAttribute("aria-busy", "true");
+
+    prepareStateTarget(element, settings);
 
     const loading = createElement("div", {
       className: "resona-loading",
@@ -767,23 +999,23 @@
 
     loading.appendChild(spinner);
     loading.appendChild(label);
-
-    clearState(element);
     element.appendChild(loading);
 
     return loading;
   }
 
   function showEmpty(target, options) {
-    const element = typeof target === "string"
-      ? $(target)
-      : target;
+    const element = resolveTarget(target);
 
     if (!element) {
       return false;
     }
 
     const settings = options || {};
+
+    ensureLoadingStyles();
+
+    prepareStateTarget(element, settings);
 
     const empty = createElement("div", {
       className: "resona-empty-state"
@@ -815,7 +1047,10 @@
       );
     }
 
-    if (settings.actionLabel && typeof settings.onAction === "function") {
+    if (
+      settings.actionLabel &&
+      typeof settings.onAction === "function"
+    ) {
       const action = createElement("button", {
         type: "button",
         className: "resona-button resona-button--primary",
@@ -823,11 +1058,10 @@
       });
 
       action.addEventListener("click", settings.onAction);
-
       empty.appendChild(action);
     }
 
-    clearState(element);
+    element.removeAttribute("aria-busy");
     element.appendChild(empty);
 
     return empty;
@@ -849,104 +1083,6 @@
     });
   }
 
-  function clearState(target) {
-    const element = typeof target === "string"
-      ? $(target)
-      : target;
-
-    if (!element) {
-      return false;
-    }
-
-    const states = element.querySelectorAll(
-      ":scope > .resona-loading, " +
-      ":scope > .resona-empty-state"
-    );
-
-    states.forEach(function (state) {
-      state.remove();
-    });
-
-    element.removeAttribute("aria-busy");
-
-    return true;
-  }
-
-  function ensureLoadingStyles() {
-    if (document.getElementById("resona-ui-loading-styles")) {
-      return;
-    }
-
-    const style = document.createElement("style");
-
-    style.id = "resona-ui-loading-styles";
-
-    style.textContent = `
-      .resona-loading,
-      .resona-empty-state {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-direction: column;
-        gap: 12px;
-        min-height: 140px;
-        padding: 28px 18px;
-        text-align: center;
-        color: #bdb8ad;
-      }
-
-      .resona-loading__spinner {
-        width: 28px;
-        height: 28px;
-        border: 3px solid rgba(213, 181, 106, .2);
-        border-top-color: #d5b56a;
-        border-radius: 50%;
-        animation: resona-spin .75s linear infinite;
-      }
-
-      .resona-loading__label {
-        font-size: 14px;
-      }
-
-      .resona-empty-state__icon {
-        display: grid;
-        place-items: center;
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        color: #d5b56a;
-        background: rgba(213, 181, 106, .1);
-        font-size: 22px;
-        font-weight: 700;
-      }
-
-      .resona-empty-state__title {
-        margin: 0;
-        color: #f4f0e8;
-        font-size: 18px;
-      }
-
-      .resona-empty-state__message {
-        max-width: 440px;
-        margin: 0;
-        font-size: 14px;
-        line-height: 1.6;
-      }
-
-      @keyframes resona-spin {
-        to { transform: rotate(360deg); }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .resona-loading__spinner {
-          animation: none;
-        }
-      }
-    `;
-
-    document.head.appendChild(style);
-  }
-
   /* =========================================================
      BUTTON LOADING STATES
      ========================================================= */
@@ -957,32 +1093,36 @@
     }
 
     if (loading) {
-      if (!button.dataset.resonaOriginalText) {
+      // Capture the original state only once.
+      if (!button.dataset.resonaLoadingActive) {
         button.dataset.resonaOriginalText =
           button.textContent || "";
-      }
 
-      button.dataset.resonaWasDisabled =
-        button.disabled ? "true" : "false";
+        button.dataset.resonaWasDisabled =
+          button.disabled ? "true" : "false";
+
+        button.dataset.resonaLoadingActive = "true";
+      }
 
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
       button.classList.add("is-loading");
-
       button.textContent = label || "Please wait...";
 
       return true;
     }
 
-    if (button.dataset.resonaOriginalText !== undefined) {
-      button.textContent = button.dataset.resonaOriginalText;
-      delete button.dataset.resonaOriginalText;
+    if (button.dataset.resonaLoadingActive === "true") {
+      button.textContent =
+        button.dataset.resonaOriginalText || "";
+
+      button.disabled =
+        button.dataset.resonaWasDisabled === "true";
     }
 
-    button.disabled =
-      button.dataset.resonaWasDisabled === "true";
-
+    delete button.dataset.resonaOriginalText;
     delete button.dataset.resonaWasDisabled;
+    delete button.dataset.resonaLoadingActive;
 
     button.removeAttribute("aria-busy");
     button.classList.remove("is-loading");
@@ -995,15 +1135,9 @@
      ========================================================= */
 
   function ensureModalStyles() {
-    if (document.getElementById("resona-ui-modal-styles")) {
-      return;
-    }
-
-    const style = document.createElement("style");
-
-    style.id = "resona-ui-modal-styles";
-
-    style.textContent = `
+    addStyle(
+      "resona-ui-modal-styles",
+      `
       .resona-modal-container {
         position: fixed;
         inset: 0;
@@ -1012,7 +1146,7 @@
         align-items: center;
         justify-content: center;
         padding: 20px;
-        background: rgba(0, 0, 0, .72);
+        background: rgba(0,0,0,.72);
         backdrop-filter: blur(6px);
       }
 
@@ -1022,9 +1156,10 @@
         overflow: auto;
         color: #f4f0e8;
         background: #171717;
-        border: 1px solid rgba(213, 181, 106, .35);
+        border: 1px solid rgba(213,181,106,.35);
         border-radius: 18px;
-        box-shadow: 0 24px 80px rgba(0, 0, 0, .5);
+        box-shadow: 0 24px 80px rgba(0,0,0,.5);
+        outline: none;
       }
 
       .resona-modal__header {
@@ -1033,7 +1168,7 @@
         justify-content: space-between;
         gap: 16px;
         padding: 20px 22px;
-        border-bottom: 1px solid rgba(255, 255, 255, .08);
+        border-bottom: 1px solid rgba(255,255,255,.08);
       }
 
       .resona-modal__title {
@@ -1048,7 +1183,7 @@
         border: 0;
         border-radius: 10px;
         color: inherit;
-        background: rgba(255, 255, 255, .06);
+        background: rgba(255,255,255,.06);
         cursor: pointer;
         font-size: 23px;
       }
@@ -1077,10 +1212,10 @@
       .resona-modal__footer button {
         min-height: 42px;
         padding: 10px 16px;
-        border: 1px solid rgba(255, 255, 255, .14);
+        border: 1px solid rgba(255,255,255,.14);
         border-radius: 10px;
         color: inherit;
-        background: rgba(255, 255, 255, .06);
+        background: rgba(255,255,255,.06);
         cursor: pointer;
         font: inherit;
       }
@@ -1112,9 +1247,23 @@
           padding: 12px 16px 16px;
         }
       }
-    `;
+      `
+    );
+  }
 
-    document.head.appendChild(style);
+  function createUniqueId() {
+    return (
+      "modal-" +
+      Date.now().toString(36) +
+      "-" +
+      Math.random().toString(36).slice(2, 8)
+    );
+  }
+
+  function getTopModal() {
+    return activeModals.length
+      ? activeModals[activeModals.length - 1]
+      : null;
   }
 
   function openModal(options) {
@@ -1122,32 +1271,32 @@
 
     ensureModalStyles();
 
-    if (!modalContainer || !document.documentElement.contains(modalContainer)) {
-      modalContainer = createElement("div", {
-        className: "resona-modal-container",
-        role: "presentation"
-      });
-
-      document.body.appendChild(modalContainer);
-    }
-
     const previousFocus = document.activeElement;
+    const id = createUniqueId();
+
+    const overlay = createElement("div", {
+      className: "resona-modal-container",
+      role: "presentation"
+    });
+
+    overlay.style.zIndex = String(
+      100000 + activeModals.length
+    );
 
     const modal = createElement("section", {
       className: "resona-modal",
       role: "dialog",
       "aria-modal": "true",
-      "aria-labelledby": "resona-modal-title-" + createUniqueId()
+      "aria-labelledby": id,
+      tabindex: "-1"
     });
-
-    const titleId = modal.getAttribute("aria-labelledby");
 
     const header = createElement("header", {
       className: "resona-modal__header"
     });
 
     const title = createElement("h2", {
-      id: titleId,
+      id: id,
       className: "resona-modal__title",
       textContent: settings.title || "Resona"
     });
@@ -1159,6 +1308,10 @@
       textContent: "×"
     });
 
+    if (settings.dismissible === false) {
+      closeButton.hidden = true;
+    }
+
     header.appendChild(title);
     header.appendChild(closeButton);
 
@@ -1166,11 +1319,13 @@
       className: "resona-modal__body"
     });
 
-    if (settings.content instanceof Node) {
+    if (
+      typeof Node !== "undefined" &&
+      settings.content instanceof Node
+    ) {
       body.appendChild(settings.content);
     } else if (settings.html !== undefined) {
-      // Deliberately do not insert arbitrary HTML.
-      // Use settings.content with DOM nodes for rich content.
+      // Deliberately treat this value as text, not executable HTML.
       body.textContent = String(settings.html);
     } else {
       body.textContent = String(settings.message || "");
@@ -1179,57 +1334,91 @@
     modal.appendChild(header);
     modal.appendChild(body);
 
-    const footer = createElement("footer", {
-      className: "resona-modal__footer"
-    });
-
     const buttons = Array.isArray(settings.buttons)
       ? settings.buttons
       : [];
 
-    buttons.forEach(function (buttonConfig) {
-      const config = buttonConfig || {};
-
-      const button = createElement("button", {
-        type: "button",
-        className: config.primary
-          ? "resona-modal__primary"
-          : "",
-        textContent: config.label || "OK"
+    if (buttons.length) {
+      const footer = createElement("footer", {
+        className: "resona-modal__footer"
       });
 
-      button.addEventListener("click", function () {
-        if (typeof config.onClick === "function") {
-          config.onClick(close);
-        }
+      buttons.forEach(function (buttonConfig) {
+        const config = buttonConfig || {};
 
-        if (config.closeOnClick !== false) {
-          close();
-        }
+        const button = createElement("button", {
+          type: "button",
+          className: config.primary
+            ? "resona-modal__primary"
+            : "",
+          textContent: config.label || "OK"
+        });
+
+        button.addEventListener("click", function () {
+          try {
+            if (typeof config.onClick === "function") {
+              config.onClick(close);
+            }
+          } catch (error) {
+            console.error("[Resona UI] Modal action failed:", error);
+          }
+
+          if (config.closeOnClick !== false) {
+            close();
+          }
+        });
+
+        footer.appendChild(button);
       });
 
-      footer.appendChild(button);
-    });
-
-    if (buttons.length > 0) {
       modal.appendChild(footer);
     }
 
-    modalContainer.appendChild(modal);
-    activeModals.add(modal);
+    overlay.appendChild(modal);
+
+    (document.body || document.documentElement)
+      .appendChild(overlay);
+
+    const record = {
+      overlay: overlay,
+      modal: modal,
+      previousFocus: previousFocus,
+      close: close
+    };
+
+    activeModals.push(record);
+
+    function getFocusableElements() {
+      return $$(
+        'button:not([disabled]):not([hidden]), ' +
+        'input:not([disabled]):not([hidden]), ' +
+        'select:not([disabled]):not([hidden]), ' +
+        'textarea:not([disabled]):not([hidden]), ' +
+        'a[href], ' +
+        '[tabindex]:not([tabindex="-1"])',
+        modal
+      ).filter(function (element) {
+        return element.getAttribute("aria-hidden") !== "true";
+      });
+    }
 
     function onKeyDown(event) {
-      if (event.key === "Escape" && settings.dismissible !== false) {
-        close();
+      // Only the topmost modal handles keyboard events.
+      if (getTopModal() !== record) {
+        return;
+      }
+
+      if (event.key === "Escape") {
+        if (settings.dismissible !== false) {
+          event.preventDefault();
+          close();
+        }
+
+        return;
       }
 
       if (event.key === "Tab") {
-        const focusable = $$(
-          'button:not([disabled]), input:not([disabled]), ' +
-          'select:not([disabled]), textarea:not([disabled]), ' +
-          'a[href], [tabindex]:not([tabindex="-1"])',
-          modal
-        );
+        const focusable = getFocusableElements();
 
         if (!focusable.length) {
           event.preventDefault();
@@ -1240,7 +1429,10 @@
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
 
-        if (event.shiftKey && document.activeElement === first) {
+        if (
+          event.shiftKey &&
+          document.activeElement === first
+        ) {
           event.preventDefault();
           last.focus();
         } else if (
@@ -1253,27 +1445,40 @@
       }
     }
 
+    function onBackdropClick(event) {
+      if (
+        event.target === overlay &&
+        settings.dismissible !== false &&
+        getTopModal() === record
+      ) {
+        close();
+      }
+    }
+
     function close() {
-      if (!activeModals.has(modal)) {
+      const index = activeModals.indexOf(record);
+
+      if (index === -1) {
         return false;
       }
 
-      activeModals.delete(modal);
+      activeModals.splice(index, 1);
+
       document.removeEventListener("keydown", onKeyDown);
+      overlay.removeEventListener("click", onBackdropClick);
 
-      if (modal.parentNode) {
-        modal.parentNode.removeChild(modal);
-      }
+      overlay.remove();
 
-      if (
-        modalContainer &&
-        modalContainer.children.length === 0
-      ) {
-        modalContainer.remove();
-        modalContainer = null;
-      }
+      const nextModal = getTopModal();
 
-      if (
+      if (nextModal) {
+        const nextFocus = $(
+          "button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])",
+          nextModal.modal
+        );
+
+        (nextFocus || nextModal.modal).focus();
+      } else if (
         previousFocus &&
         typeof previousFocus.focus === "function" &&
         document.documentElement.contains(previousFocus)
@@ -1282,33 +1487,23 @@
       }
 
       if (typeof settings.onClose === "function") {
-        settings.onClose();
+        try {
+          settings.onClose();
+        } catch (error) {
+          console.error("[Resona UI] Modal close callback failed:", error);
+        }
       }
 
       return true;
     }
 
     closeButton.addEventListener("click", close);
-
-    if (settings.dismissible !== false) {
-      modalContainer.addEventListener("click", function backdropHandler(event) {
-        if (
-          event.target === modalContainer &&
-          activeModals.has(modal)
-        ) {
-          close();
-          modalContainer.removeEventListener(
-            "click",
-            backdropHandler
-          );
-        }
-      });
-    }
-
+    overlay.addEventListener("click", onBackdropClick);
     document.addEventListener("keydown", onKeyDown);
 
     const initialFocus = $(
-      "button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])",
+      "button:not([disabled]), input:not([disabled]), " +
+      "select:not([disabled]), textarea:not([disabled]), a[href]",
       modal
     );
 
@@ -1318,15 +1513,6 @@
       element: modal,
       close: close
     };
-  }
-
-  function createUniqueId() {
-    return (
-      "modal-" +
-      Date.now().toString(36) +
-      "-" +
-      Math.random().toString(36).slice(2, 8)
-    );
   }
 
   function confirm(options) {
@@ -1348,13 +1534,17 @@
 
       openModal({
         title: settings.title || "Are you sure?",
+
         message:
           settings.message ||
           "Do you want to continue?",
+
         dismissible: settings.dismissible !== false,
+
         buttons: [
           {
             label: settings.cancelLabel || "Cancel",
+
             onClick: function () {
               finish(false);
             }
@@ -1362,11 +1552,13 @@
           {
             label: settings.confirmLabel || "Continue",
             primary: true,
+
             onClick: function () {
               finish(true);
             }
           }
         ],
+
         onClose: function () {
           finish(false);
         }
@@ -1385,6 +1577,7 @@
 
     const settings = options || {};
     const trackId = getTrackId(track);
+    const titleText = getTrackTitle(track);
 
     const card = createElement("article", {
       className: "resona-track-card",
@@ -1396,12 +1589,12 @@
     const artworkButton = createElement("button", {
       type: "button",
       className: "resona-track-card__artwork-button",
-      "aria-label": "Play " + getTrackTitle(track)
+      "aria-label": "Play " + titleText
     });
 
     const artwork = createElement("img", {
       className: "resona-track-card__artwork",
-      alt: getTrackTitle(track) + " cover artwork",
+      alt: titleText + " cover artwork",
       loading: "lazy",
       decoding: "async"
     });
@@ -1414,6 +1607,12 @@
       artworkButton.addEventListener("click", function () {
         settings.onPlay(track);
       });
+    } else {
+      artworkButton.disabled = true;
+      artworkButton.setAttribute(
+        "aria-label",
+        "Playback unavailable"
+      );
     }
 
     card.appendChild(artworkButton);
@@ -1422,31 +1621,36 @@
       className: "resona-track-card__details"
     });
 
-    const title = createElement("h3", {
-      className: "resona-track-card__title",
-      textContent: getTrackTitle(track)
-    });
+    details.appendChild(
+      createElement("h3", {
+        className: "resona-track-card__title",
+        textContent: titleText
+      })
+    );
 
-    const artist = createElement("p", {
-      className: "resona-track-card__artist",
-      textContent: getArtistName(track)
-    });
+    details.appendChild(
+      createElement("p", {
+        className: "resona-track-card__artist",
+        textContent: getArtistName(track)
+      })
+    );
 
-    details.appendChild(title);
-    details.appendChild(artist);
-
-    if (track.album || track.albumTitle || track.album_name) {
-      const album = createElement("p", {
-        className: "resona-track-card__album",
-        textContent: normalizeText(
-          track.albumTitle ||
-          track.album_name ||
-          track.album,
-          ""
-        )
-      });
-
-      details.appendChild(album);
+    if (
+      track.album ||
+      track.albumTitle ||
+      track.album_name
+    ) {
+      details.appendChild(
+        createElement("p", {
+          className: "resona-track-card__album",
+          textContent: normalizeText(
+            track.albumTitle ||
+            track.album_name ||
+            track.album,
+            ""
+          )
+        })
+      );
     }
 
     card.appendChild(details);
@@ -1456,18 +1660,20 @@
     });
 
     if (settings.showLike !== false) {
+      const library = window.ResonaLibrary;
+
       const liked = Boolean(
-        window.ResonaLibrary &&
-        typeof window.ResonaLibrary.isLiked === "function" &&
-        window.ResonaLibrary.isLiked(trackId)
+        library &&
+        typeof library.isLiked === "function" &&
+        library.isLiked(trackId)
       );
 
       const likeButton = createElement("button", {
         type: "button",
         className: "resona-track-card__like",
         "aria-label": liked
-          ? "Unlike " + getTrackTitle(track)
-          : "Like " + getTrackTitle(track),
+          ? "Unlike " + titleText
+          : "Like " + titleText,
         "aria-pressed": liked ? "true" : "false",
         textContent: liked ? "♥" : "♡"
       });
@@ -1479,10 +1685,10 @@
         }
 
         if (
-          window.ResonaLibrary &&
-          typeof window.ResonaLibrary.toggleLike === "function"
+          library &&
+          typeof library.toggleLike === "function"
         ) {
-          const result = window.ResonaLibrary.toggleLike(track);
+          const result = library.toggleLike(track);
 
           if (result && result.success) {
             const nowLiked = result.liked === true;
@@ -1496,8 +1702,7 @@
 
             likeButton.setAttribute(
               "aria-label",
-              (nowLiked ? "Unlike " : "Like ") +
-              getTrackTitle(track)
+              (nowLiked ? "Unlike " : "Like ") + titleText
             );
           }
         }
@@ -1507,10 +1712,12 @@
     }
 
     if (settings.showSave === true) {
+      const library = window.ResonaLibrary;
+
       const saved = Boolean(
-        window.ResonaLibrary &&
-        typeof window.ResonaLibrary.isSaved === "function" &&
-        window.ResonaLibrary.isSaved(trackId)
+        library &&
+        typeof library.isSaved === "function" &&
+        library.isSaved(trackId)
       );
 
       const saveButton = createElement("button", {
@@ -1530,10 +1737,10 @@
         }
 
         if (
-          window.ResonaLibrary &&
-          typeof window.ResonaLibrary.toggleSaved === "function"
+          library &&
+          typeof library.toggleSaved === "function"
         ) {
-          const result = window.ResonaLibrary.toggleSaved(track);
+          const result = library.toggleSaved(track);
 
           if (result && result.success) {
             const nowSaved = result.saved === true;
@@ -1562,7 +1769,7 @@
       const moreButton = createElement("button", {
         type: "button",
         className: "resona-track-card__more",
-        "aria-label": "More options for " + getTrackTitle(track),
+        "aria-label": "More options for " + titleText,
         textContent: "⋯"
       });
 
@@ -1579,20 +1786,21 @@
   }
 
   function renderTrackList(target, tracks, options) {
-    const container = typeof target === "string"
-      ? $(target)
-      : target;
+    const container = resolveTarget(target);
 
     if (!container) {
       return false;
     }
 
-    const list = Array.isArray(tracks) ? tracks : [];
+    const list = Array.isArray(tracks)
+      ? tracks
+      : [];
+
     const settings = options || {};
 
     container.replaceChildren();
 
-    if (list.length === 0) {
+    if (!list.length) {
       showEmpty(container, {
         icon: settings.emptyIcon || "♫",
         title: settings.emptyTitle || "No tracks found",
@@ -1611,7 +1819,10 @@
         ? settings.renderTrack(track, index)
         : renderTrackCard(track, settings);
 
-      if (card instanceof Node) {
+      if (
+        typeof Node !== "undefined" &&
+        card instanceof Node
+      ) {
         fragment.appendChild(card);
       }
     });
@@ -1622,51 +1833,13 @@
   }
 
   /* =========================================================
-     ACCESSIBILITY HELPERS
+     ACCESSIBILITY
      ========================================================= */
 
-  function announce(message, options) {
-    const settings = options || {};
-
-    let region = document.getElementById(
-      "resona-live-announcer"
-    );
-
-    if (!region) {
-      region = createElement("div", {
-        id: "resona-live-announcer",
-        className: "resona-visually-hidden",
-        "aria-live": settings.assertive ? "assertive" : "polite",
-        "aria-atomic": "true"
-      });
-
-      document.body.appendChild(region);
-    } else {
-      region.setAttribute(
-        "aria-live",
-        settings.assertive ? "assertive" : "polite"
-      );
-    }
-
-    region.textContent = "";
-
-    setTimeout(function () {
-      region.textContent = String(message || "");
-    }, 30);
-  }
-
   function ensureAccessibilityStyles() {
-    if (
-      document.getElementById("resona-ui-accessibility-styles")
-    ) {
-      return;
-    }
-
-    const style = document.createElement("style");
-
-    style.id = "resona-ui-accessibility-styles";
-
-    style.textContent = `
+    addStyle(
+      "resona-ui-accessibility-styles",
+      `
       .resona-visually-hidden {
         position: absolute !important;
         width: 1px !important;
@@ -1674,7 +1847,7 @@
         padding: 0 !important;
         margin: -1px !important;
         overflow: hidden !important;
-        clip: rect(0, 0, 0, 0) !important;
+        clip: rect(0,0,0,0) !important;
         white-space: nowrap !important;
         border: 0 !important;
       }
@@ -1688,6 +1861,10 @@
         border-radius: 12px;
         background: #171717;
         cursor: pointer;
+      }
+
+      .resona-track-card__artwork-button:disabled {
+        cursor: default;
       }
 
       .resona-track-card__artwork {
@@ -1721,10 +1898,10 @@
       .resona-track-card__actions button {
         min-height: 34px;
         padding: 6px 10px;
-        border: 1px solid rgba(213, 181, 106, .3);
+        border: 1px solid rgba(213,181,106,.3);
         border-radius: 8px;
         color: inherit;
-        background: rgba(255, 255, 255, .04);
+        background: rgba(255,255,255,.04);
         cursor: pointer;
       }
 
@@ -1732,9 +1909,54 @@
         color: #d5b56a;
         border-color: #d5b56a;
       }
-    `;
+      `
+    );
+  }
 
-    document.head.appendChild(style);
+  function announce(message, options) {
+    const settings = options || {};
+
+    let region = document.getElementById(
+      "resona-live-announcer"
+    );
+
+    if (!region) {
+      region = createElement("div", {
+        id: "resona-live-announcer",
+        className: "resona-visually-hidden",
+        "aria-live": settings.assertive
+          ? "assertive"
+          : "polite",
+        "aria-atomic": "true"
+      });
+
+      (document.body || document.documentElement)
+        .appendChild(region);
+    } else {
+      region.setAttribute(
+        "aria-live",
+        settings.assertive ? "assertive" : "polite"
+      );
+    }
+
+    region.textContent = "";
+
+    setTimeout(function () {
+      region.textContent = String(message || "");
+    }, 30);
+  }
+
+  /* =========================================================
+     INITIALIZATION
+     ========================================================= */
+
+  function init() {
+    ensureToastStyles();
+    ensureLoadingStyles();
+    ensureModalStyles();
+    ensureAccessibilityStyles();
+
+    return true;
   }
 
   /* =========================================================
@@ -1797,29 +2019,21 @@
     announce: announce,
 
     // Initialization
-    init: function () {
-      ensureToastStyles();
-      ensureLoadingStyles();
-      ensureModalStyles();
-      ensureAccessibilityStyles();
-
-      return true;
-    }
+    init: init
   };
 
   window.ResonaUI = ResonaUI;
 
-  // Add shared styles without replacing the existing stylesheet.
   if (document.readyState === "loading") {
     document.addEventListener(
       "DOMContentLoaded",
-      function () {
-        ResonaUI.init();
-      },
+      init,
       { once: true }
     );
   } else {
-    ResonaUI.init();
+    init();
   }
+
+  console.info("[Resona UI] Initialized.");
 
 })(window, document);
