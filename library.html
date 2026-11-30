@@ -44,6 +44,11 @@
             cursor: pointer;
         }
 
+        button:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+
         .library-page {
             width: min(1180px, 100%);
             margin: auto;
@@ -209,6 +214,13 @@
             margin: 7px 0 0;
         }
 
+        .heading-actions {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex-wrap: wrap;
+        }
+
         .primary-button {
             border: none;
             background: var(--purple);
@@ -230,6 +242,20 @@
             border-radius: 8px;
             padding: 10px 13px;
             font-size: 12px;
+        }
+
+        .play-all-button {
+            background: rgba(168, 121, 232, .13);
+            border: 1px solid rgba(168, 121, 232, .4);
+            color: #D9C2F7;
+            border-radius: 9px;
+            padding: 11px 15px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .play-all-button:hover {
+            background: rgba(168, 121, 232, .22);
         }
 
         /* TRACK LIST */
@@ -352,12 +378,6 @@
             overflow: hidden;
         }
 
-        .playlist-cover img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
         .playlist-card h3 {
             font-size: 14px;
             margin: 0 0 6px;
@@ -417,6 +437,13 @@
         .playlist-detail-header p {
             color: var(--muted);
             font-size: 13px;
+        }
+
+        .playlist-detail-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 12px;
         }
 
         /* EMPTY STATE */
@@ -562,6 +589,7 @@
 
             .section-heading {
                 align-items: flex-start;
+                flex-wrap: wrap;
             }
 
             .playlist-grid {
@@ -604,6 +632,10 @@
             .playlist-detail-header h2 {
                 font-size: 19px;
             }
+
+            .heading-actions {
+                width: 100%;
+            }
         }
     </style>
 </head>
@@ -612,34 +644,22 @@
 
 <main class="library-page">
 
-    <!-- HEADER -->
-
     <header class="library-header">
-
         <div>
             <div class="eyebrow">YOUR PERSONAL MUSIC SPACE</div>
-
             <h1>Your Library</h1>
-
-            <p>
-                Your music, your collection, your way.
-            </p>
+            <p>Your music, your collection, your way.</p>
         </div>
 
         <div class="storage-card">
             <small>Offline downloads</small>
             <strong id="storageAmount">0 MB</strong>
         </div>
-
     </header>
-
-
-    <!-- SEARCH -->
 
     <div class="library-search">
         <div class="search-box">
             <span>⌕</span>
-
             <input
                 type="search"
                 id="librarySearch"
@@ -649,45 +669,26 @@
         </div>
     </div>
 
-
-    <!-- TABS -->
-
     <nav class="library-tabs">
-
-        <button
-            class="tab-button active"
-            data-tab="streamed"
-        >
+        <button class="tab-button active" data-tab="streamed">
             Streamed
             <span class="tab-count" id="streamedCount">0</span>
         </button>
 
-        <button
-            class="tab-button"
-            data-tab="downloads"
-        >
+        <button class="tab-button" data-tab="downloads">
             Downloads
             <span class="tab-count" id="downloadCount">0</span>
         </button>
 
-        <button
-            class="tab-button"
-            data-tab="playlists"
-        >
+        <button class="tab-button" data-tab="playlists">
             Playlists
             <span class="tab-count" id="playlistCount">0</span>
         </button>
-
     </nav>
-
 
     <!-- STREAMED -->
 
-    <section
-        class="library-section active"
-        id="streamedSection"
-    >
-
+    <section class="library-section active" id="streamedSection">
         <div class="section-heading">
             <div>
                 <h2>Recently streamed</h2>
@@ -705,30 +706,34 @@
                 appear here.
             </p>
         </div>
-
     </section>
-
 
     <!-- DOWNLOADS -->
 
-    <section
-        class="library-section"
-        id="downloadsSection"
-    >
-
+    <section class="library-section" id="downloadsSection">
         <div class="section-heading">
             <div>
                 <h2>Downloads</h2>
                 <p>Music available for offline listening.</p>
             </div>
 
-            <button
-                class="secondary-button"
-                id="clearDownloadsButton"
-                type="button"
-            >
-                Clear all
-            </button>
+            <div class="heading-actions">
+                <button
+                    class="play-all-button"
+                    id="playAllDownloadsButton"
+                    type="button"
+                >
+                    ▶ Play all
+                </button>
+
+                <button
+                    class="secondary-button"
+                    id="clearDownloadsButton"
+                    type="button"
+                >
+                    Clear all
+                </button>
+            </div>
         </div>
 
         <div id="downloadsList" class="track-list"></div>
@@ -741,21 +746,14 @@
                 can be played offline.
             </p>
         </div>
-
     </section>
-
 
     <!-- PLAYLISTS -->
 
-    <section
-        class="library-section"
-        id="playlistsSection"
-    >
+    <section class="library-section" id="playlistsSection">
 
         <div id="playlistOverview">
-
             <div class="section-heading">
-
                 <div>
                     <h2>Your playlists</h2>
                     <p>Organise the songs you've downloaded.</p>
@@ -768,18 +766,11 @@
                 >
                     + Create playlist
                 </button>
-
             </div>
 
-            <div
-                class="playlist-grid"
-                id="playlistGrid"
-            ></div>
+            <div class="playlist-grid" id="playlistGrid"></div>
 
-            <div
-                class="empty-state"
-                id="playlistsEmpty"
-            >
+            <div class="empty-state" id="playlistsEmpty">
                 <div class="empty-icon">▤</div>
                 <h3>Create your first playlist</h3>
                 <p>
@@ -788,16 +779,11 @@
                     moments and experiences.
                 </p>
             </div>
-
         </div>
-
 
         <!-- PLAYLIST DETAIL -->
 
-        <div
-            class="playlist-detail"
-            id="playlistDetail"
-        >
+        <div class="playlist-detail" id="playlistDetail">
 
             <button
                 class="back-button"
@@ -808,83 +794,69 @@
             </button>
 
             <div class="playlist-detail-header">
-
-                <div class="playlist-detail-cover">
-                    ♫
-                </div>
+                <div class="playlist-detail-cover">♫</div>
 
                 <div>
                     <h2 id="detailPlaylistName"></h2>
-
                     <p id="detailPlaylistDescription"></p>
-
                     <p id="detailPlaylistCount"></p>
 
-                    <button
-                        class="secondary-button"
-                        id="renamePlaylistButton"
-                        type="button"
-                    >
-                        Edit playlist
-                    </button>
+                    <div class="playlist-detail-actions">
+                        <button
+                            class="play-all-button"
+                            id="playAllPlaylistButton"
+                            type="button"
+                        >
+                            ▶ Play all
+                        </button>
 
-                    <button
-                        class="secondary-button"
-                        id="deletePlaylistButton"
-                        type="button"
-                    >
-                        Delete
-                    </button>
+                        <button
+                            class="secondary-button"
+                            id="renamePlaylistButton"
+                            type="button"
+                        >
+                            Edit playlist
+                        </button>
+
+                        <button
+                            class="secondary-button"
+                            id="deletePlaylistButton"
+                            type="button"
+                        >
+                            Delete
+                        </button>
+                    </div>
                 </div>
-
             </div>
 
-            <div
-                id="playlistTracks"
-                class="track-list"
-            ></div>
+            <div id="playlistTracks" class="track-list"></div>
 
-            <div
-                id="playlistTracksEmpty"
-                class="empty-state"
-            >
+            <div id="playlistTracksEmpty" class="empty-state">
                 <div class="empty-icon">♫</div>
                 <h3>This playlist is empty</h3>
                 <p>
                     Download songs and add them to this playlist.
                 </p>
             </div>
-
         </div>
-
     </section>
 
 </main>
 
+<!-- PLAYLIST MODAL -->
 
-<!-- CREATE / EDIT PLAYLIST MODAL -->
-
-<div
-    class="modal-backdrop"
-    id="playlistModal"
->
-
+<div class="modal-backdrop" id="playlistModal">
     <div
         class="modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="playlistModalTitle"
     >
-
         <h2 id="playlistModalTitle">Create playlist</h2>
 
         <form id="playlistForm">
-
             <div class="form-group">
-
-                <label for="playlistName">
-                    Playlist name
-                </label>
+                <label for="playlistName">Playlist name</label>
 
                 <input
                     id="playlistName"
@@ -893,11 +865,9 @@
                     placeholder="e.g. Late Night Vibes"
                     required
                 >
-
             </div>
 
             <div class="form-group">
-
                 <label for="playlistDescription">
                     Description (optional)
                 </label>
@@ -908,11 +878,9 @@
                     maxlength="500"
                     placeholder="Describe your playlist..."
                 ></textarea>
-
             </div>
 
             <div class="modal-actions">
-
                 <button
                     type="button"
                     class="secondary-button"
@@ -921,27 +889,15 @@
                     Cancel
                 </button>
 
-                <button
-                    type="submit"
-                    class="primary-button"
-                >
+                <button type="submit" class="primary-button">
                     Save playlist
                 </button>
-
             </div>
-
         </form>
-
     </div>
-
 </div>
 
-
-<div
-    class="library-toast"
-    id="libraryToast"
-></div>
-
+<div class="library-toast" id="libraryToast"></div>
 
 <!-- SCRIPTS -->
 
@@ -951,11 +907,16 @@
 <script src="./js/library.js"></script>
 
 <script>
-
 (function () {
     "use strict";
 
     const Library = window.ResonaLibrary;
+    const Bridge = window.ResonaShellBridge;
+
+    if (!Library) {
+        console.error("[Resona] ResonaLibrary is unavailable.");
+        return;
+    }
 
     const elements = {
         tabs: document.querySelectorAll(".tab-button"),
@@ -987,13 +948,23 @@
         form: document.getElementById("playlistForm"),
 
         playlistName: document.getElementById("playlistName"),
-        playlistDescription: document.getElementById("playlistDescription")
+        playlistDescription: document.getElementById("playlistDescription"),
+
+        playAllDownloads: document.getElementById(
+            "playAllDownloadsButton"
+        ),
+
+        playAllPlaylist: document.getElementById(
+            "playAllPlaylistButton"
+        )
     };
 
     let currentTab = "streamed";
     let currentPlaylistId = null;
     let editingPlaylistId = null;
     let searchQuery = "";
+
+    let playbackRequestInProgress = false;
 
 
     /* =====================================================
@@ -1010,7 +981,7 @@
 
         toast.timer = setTimeout(function () {
             notification.classList.remove("show");
-        }, 2500);
+        }, 3000);
     }
 
 
@@ -1019,7 +990,7 @@
     ===================================================== */
 
     function escapeHTML(value) {
-        return String(value || "").replace(/[&<>"']/g, function (char) {
+        return String(value ?? "").replace(/[&<>"']/g, function (char) {
             return {
                 "&": "&amp;",
                 "<": "&lt;",
@@ -1031,22 +1002,30 @@
     }
 
 
+    function matchesSearch(track) {
+        if (!searchQuery) return true;
+
+        const title = String(track.title || "").toLowerCase();
+        const artist = String(track.artist || "").toLowerCase();
+
+        return title.includes(searchQuery) ||
+            artist.includes(searchQuery);
+    }
+
+
     /* =====================================================
        TAB NAVIGATION
     ===================================================== */
 
     function switchTab(tab) {
-
         currentTab = tab;
         currentPlaylistId = null;
 
         elements.tabs.forEach(function (button) {
-
             button.classList.toggle(
                 "active",
                 button.dataset.tab === tab
             );
-
         });
 
         document.querySelectorAll(".library-section").forEach(
@@ -1061,21 +1040,267 @@
             section.classList.add("active");
         }
 
-        elements.playlistOverview.classList.remove("hidden");
         elements.playlistOverview.style.display = "block";
-
         elements.playlistDetail.classList.remove("active");
 
         renderAll();
     }
 
     elements.tabs.forEach(function (button) {
-
         button.addEventListener("click", function () {
             switchTab(button.dataset.tab);
         });
-
     });
+
+
+    /* =====================================================
+       PLAYBACK BRIDGE
+    ===================================================== */
+
+    function ensureBridge() {
+        if (!Bridge) {
+            throw new Error(
+                "The Resona playback connection is unavailable."
+            );
+        }
+
+        return Bridge;
+    }
+
+
+    /*
+       Offline playback is sent directly through the shell bridge.
+
+       The Library retrieves the Blob.
+       The shell owns the audio element and playback.
+       The shell can retrieve subsequent playlist Blobs from IndexedDB.
+    */
+
+    async function playOfflineQueue(tracks) {
+        if (playbackRequestInProgress) {
+            toast("A playback request is already being processed.");
+            return;
+        }
+
+        const bridge = ensureBridge();
+
+        if (!Array.isArray(tracks) || !tracks.length) {
+            toast("There are no songs to play.");
+            return;
+        }
+
+        playbackRequestInProgress = true;
+
+        try {
+            toast("Preparing offline playback...");
+
+            const playableTracks = [];
+            let firstPlaybackData = null;
+
+            /*
+               Verify that audio actually exists in IndexedDB.
+               Metadata alone is not sufficient to prove a download
+               is available.
+            */
+
+            for (const track of tracks) {
+                if (!track || !track.id) continue;
+
+                try {
+                    const playbackData =
+                        await Library.getOfflinePlaybackData(track.id);
+
+                    if (
+                        !playbackData ||
+                        !playbackData.track ||
+                        !playbackData.blob ||
+                        !(playbackData.blob instanceof Blob) ||
+                        playbackData.blob.size <= 0
+                    ) {
+                        continue;
+                    }
+
+                    playableTracks.push(playbackData.track);
+
+                    if (!firstPlaybackData) {
+                        firstPlaybackData = playbackData;
+                    }
+
+                } catch (error) {
+                    console.warn(
+                        "[Resona] Offline track unavailable:",
+                        track.id,
+                        error
+                    );
+                }
+            }
+
+            if (!firstPlaybackData || !playableTracks.length) {
+                toast(
+                    "No playable offline audio was found. " +
+                    "Check your downloads."
+                );
+
+                return;
+            }
+
+            /*
+               The first Blob is passed directly to the shell.
+               The remaining queue contains track metadata.
+               The shell retrieves their Blobs from IndexedDB
+               when the user moves to the next track.
+            */
+
+            const result = await bridge.playOffline(
+                firstPlaybackData.track,
+                firstPlaybackData.blob,
+                playableTracks
+            );
+
+            if (result && result.success === false) {
+                throw new Error(
+                    result.error || "Offline playback could not start."
+                );
+            }
+
+            toast(
+                playableTracks.length === 1
+                    ? "Playing downloaded music."
+                    : "Offline queue ready: " +
+                        playableTracks.length + " songs."
+            );
+
+        } catch (error) {
+            console.error(
+                "[Resona] Offline playback failed:",
+                error
+            );
+
+            toast(
+                error.message || "Could not start offline playback."
+            );
+
+        } finally {
+            playbackRequestInProgress = false;
+        }
+    }
+
+
+    async function playSingleOfflineTrack(track) {
+        if (!track || !track.id) {
+            toast("This track is invalid.");
+            return;
+        }
+
+        await playOfflineQueue([track]);
+    }
+
+
+    async function playOnlineTrack(track) {
+        try {
+            const bridge = ensureBridge();
+
+            if (!track || !track.id) {
+                throw new Error("This track is invalid.");
+            }
+
+            if (!track.audioUrl && !track.audio_url && !track.url) {
+                throw new Error(
+                    "This track has no available streaming source."
+                );
+            }
+
+            const result = await bridge.play(track, [track]);
+
+            if (result && result.success === false) {
+                throw new Error(
+                    result.error || "Could not start playback."
+                );
+            }
+
+            toast("Sending track to player...");
+
+        } catch (error) {
+            console.error(
+                "[Resona] Online playback request failed:",
+                error
+            );
+
+            toast(
+                error.message || "Could not play this track."
+            );
+        }
+    }
+
+
+    /*
+       Support the existing Library.js event interface.
+
+       Library.playOffline() dispatches this event with:
+       { track, audioBlob }
+
+       This listener connects that event to the shell bridge.
+    */
+
+    window.addEventListener(
+        "resona:offline-play-request",
+        async function (event) {
+            const detail = event.detail || {};
+
+            const track = detail.track;
+            const blob = detail.audioBlob || detail.blob;
+
+            if (!track || !track.id) {
+                toast("Offline playback request is invalid.");
+                return;
+            }
+
+            if (blob instanceof Blob && blob.size > 0) {
+                try {
+                    const bridge = ensureBridge();
+
+                    const result = await bridge.playOffline(
+                        track,
+                        blob,
+                        [track]
+                    );
+
+                    if (result && result.success === false) {
+                        throw new Error(
+                            result.error || "Could not play offline track."
+                        );
+                    }
+
+                    toast("Playing downloaded music.");
+
+                } catch (error) {
+                    console.error(error);
+                    toast(
+                        error.message || "Could not play offline track."
+                    );
+                }
+
+                return;
+            }
+
+            await playSingleOfflineTrack(track);
+        }
+    );
+
+
+    /*
+       Support Library.js streamed-play requests too.
+    */
+
+    window.addEventListener(
+        "resona:play-request",
+        function (event) {
+            const detail = event.detail || {};
+            const track = detail.track || detail;
+
+            playOnlineTrack(track);
+        }
+    );
 
 
     /* =====================================================
@@ -1083,59 +1308,55 @@
     ===================================================== */
 
     function createTrackRow(track, section) {
-
         const row = document.createElement("div");
 
         row.className = "track-row";
 
-        const title = escapeHTML(track.title);
-        const artist = escapeHTML(track.artist);
+        const title = escapeHTML(track.title || "Unknown track");
+        const artist = escapeHTML(track.artist || "Unknown artist");
 
-        const artwork = track.artwork
-            ? escapeHTML(track.artwork)
-            : "";
+        const artwork = track.artwork ||
+            track.artwork_url ||
+            track.cover ||
+            "";
 
         let extra = "";
 
         if (section === "streamed" && track.streamedAt) {
+            const date = new Date(track.streamedAt);
 
-            extra = new Date(
-                track.streamedAt
-            ).toLocaleDateString();
-
+            extra = Number.isNaN(date.getTime())
+                ? ""
+                : date.toLocaleDateString();
         }
 
         if (section === "downloads") {
-
             extra = track.size
                 ? (track.size / (1024 * 1024)).toFixed(1) + " MB"
                 : "Offline";
-
         }
 
         if (section === "playlist") {
-
             extra = track.downloaded
                 ? "Downloaded"
                 : "Not downloaded";
-
         }
 
-        row.innerHTML = `
+        const canPlay =
+            section === "streamed" ||
+            section === "downloads" ||
+            (section === "playlist" && track.downloaded);
 
+        row.innerHTML = `
             <img
                 class="track-artwork"
-                src="${artwork}"
                 alt=""
                 loading="lazy"
             >
 
             <div class="track-info">
-
                 <h3>${title}</h3>
-
                 <p>${artist}</p>
-
             </div>
 
             <div class="track-extra">
@@ -1145,21 +1366,17 @@
             <div class="track-actions">
 
                 ${
-                    section === "downloads"
-                    || (section === "playlist" && track.downloaded)
+                    canPlay
                     ? `
                         <button
                             class="icon-button play-track"
-                            title="Play offline"
+                            title="${
+                                section === "streamed"
+                                    ? "Play"
+                                    : "Play offline"
+                            }"
                             type="button"
-                        >▶</button>
-                    `
-                    : section === "streamed"
-                    ? `
-                        <button
-                            class="icon-button play-track"
-                            title="Play"
-                            type="button"
+                            aria-label="Play track"
                         >▶</button>
                     `
                     : ""
@@ -1196,13 +1413,15 @@
                 }
 
             </div>
-
         `;
 
-        // Broken or missing artwork fallback.
+        /* Artwork fallback */
+
         const image = row.querySelector(".track-artwork");
 
-        image.addEventListener("error", function () {
+        function setArtworkFallback() {
+            image.onerror = null;
+
             image.src =
                 "data:image/svg+xml," +
                 encodeURIComponent(`
@@ -1216,98 +1435,92 @@
                               fill="#A879E8">♫</text>
                     </svg>
                 `);
-        });
+        }
+
+        image.addEventListener("error", setArtworkFallback);
+
+        if (artwork) {
+            image.src = artwork;
+        } else {
+            setArtworkFallback();
+        }
+
+
+        /* Play */
 
         const playButton = row.querySelector(".play-track");
 
         if (playButton) {
-
             playButton.addEventListener("click", async function () {
-
-                try {
-
-                    if (section === "downloads" ||
-                        (section === "playlist" && track.downloaded)) {
-
-                        const result = await Library.playOffline(track.id);
-
-                        toast("Opening offline track...");
-
-                    } else {
-
-                        Library.requestPlay(track);
-
-                        toast("Sending track to player...");
-
-                    }
-
-                } catch (error) {
-
-                    toast(error.message || "Could not play track.");
-
+                if (section === "streamed") {
+                    await playOnlineTrack(track);
+                } else {
+                    await playSingleOfflineTrack(track);
                 }
-
             });
-
         }
+
+
+        /* Remove download */
 
         const removeDownloadButton =
             row.querySelector(".remove-download");
 
         if (removeDownloadButton) {
+            removeDownloadButton.addEventListener(
+                "click",
+                async function () {
+                    if (!confirm("Remove this downloaded song?")) {
+                        return;
+                    }
 
-            removeDownloadButton.addEventListener("click", async function () {
+                    const success =
+                        await Library.removeDownload(track.id);
 
-                if (!confirm("Remove this downloaded song?")) {
-                    return;
+                    if (success) {
+                        toast("Download removed.");
+                        renderAll();
+                    } else {
+                        toast("Could not remove download.");
+                    }
                 }
-
-                const success = await Library.removeDownload(track.id);
-
-                if (success) {
-                    toast("Download removed.");
-                    renderAll();
-                } else {
-                    toast("Could not remove download.");
-                }
-
-            });
-
+            );
         }
+
+
+        /* Add to playlist */
 
         const addPlaylistButton =
             row.querySelector(".add-playlist");
 
         if (addPlaylistButton) {
-
             addPlaylistButton.addEventListener("click", function () {
-
                 showAddToPlaylistMenu(track);
-
             });
-
         }
+
+
+        /* Remove playlist reference */
 
         const removePlaylistButton =
             row.querySelector(".remove-playlist-track");
 
         if (removePlaylistButton) {
+            removePlaylistButton.addEventListener(
+                "click",
+                function () {
+                    if (!currentPlaylistId) return;
 
-            removePlaylistButton.addEventListener("click", function () {
+                    Library.removeFromPlaylist(
+                        currentPlaylistId,
+                        track.id
+                    );
 
-                if (!currentPlaylistId) return;
+                    toast("Removed from playlist.");
 
-                Library.removeFromPlaylist(
-                    currentPlaylistId,
-                    track.id
-                );
-
-                toast("Removed from playlist.");
-
-                renderPlaylistDetail();
-
-            });
-
+                    renderPlaylistDetail();
+                }
+            );
         }
 
         return row;
@@ -1319,30 +1532,16 @@
     ===================================================== */
 
     function renderStreamed() {
-
         let tracks = Library.getRecentStreams();
 
-        if (searchQuery) {
-
-            tracks = tracks.filter(function (track) {
-
-                return (
-                    track.title.toLowerCase().includes(searchQuery) ||
-                    track.artist.toLowerCase().includes(searchQuery)
-                );
-
-            });
-
-        }
+        tracks = tracks.filter(matchesSearch);
 
         elements.streamedList.innerHTML = "";
 
         tracks.forEach(function (track) {
-
             elements.streamedList.appendChild(
                 createTrackRow(track, "streamed")
             );
-
         });
 
         elements.streamedEmpty.style.display =
@@ -1350,7 +1549,6 @@
 
         elements.streamedCount.textContent =
             Library.getRecentStreams().length;
-
     }
 
 
@@ -1359,30 +1557,16 @@
     ===================================================== */
 
     function renderDownloads() {
-
         let tracks = Library.getDownloads();
 
-        if (searchQuery) {
-
-            tracks = tracks.filter(function (track) {
-
-                return (
-                    track.title.toLowerCase().includes(searchQuery) ||
-                    track.artist.toLowerCase().includes(searchQuery)
-                );
-
-            });
-
-        }
+        tracks = tracks.filter(matchesSearch);
 
         elements.downloadsList.innerHTML = "";
 
         tracks.forEach(function (track) {
-
             elements.downloadsList.appendChild(
                 createTrackRow(track, "downloads")
             );
-
         });
 
         elements.downloadsEmpty.style.display =
@@ -1391,7 +1575,28 @@
         elements.downloadCount.textContent =
             Library.getDownloads().length;
 
+        elements.playAllDownloads.disabled =
+            tracks.length === 0;
     }
+
+
+    /* =====================================================
+       PLAY ALL DOWNLOADS
+    ===================================================== */
+
+    elements.playAllDownloads.addEventListener(
+        "click",
+        async function () {
+            const tracks = Library.getDownloads();
+
+            if (!tracks.length) {
+                toast("You have no downloaded songs.");
+                return;
+            }
+
+            await playOfflineQueue(tracks);
+        }
+    );
 
 
     /* =====================================================
@@ -1399,50 +1604,43 @@
     ===================================================== */
 
     function renderPlaylists() {
-
         let playlists = Library.getPlaylists();
 
         if (searchQuery) {
-
             playlists = playlists.filter(function (playlist) {
-
-                return playlist.name.toLowerCase().includes(searchQuery);
-
+                return String(playlist.name || "")
+                    .toLowerCase()
+                    .includes(searchQuery);
             });
-
         }
 
         elements.playlistGrid.innerHTML = "";
 
         playlists.forEach(function (playlist) {
-
             const card = document.createElement("div");
 
             card.className = "playlist-card";
 
-            card.innerHTML = `
+            const songCount = Array.isArray(playlist.tracks)
+                ? playlist.tracks.length
+                : 0;
 
-                <div class="playlist-cover">
-                    ♫
-                </div>
+            card.innerHTML = `
+                <div class="playlist-cover">♫</div>
 
                 <h3>${escapeHTML(playlist.name)}</h3>
 
                 <p>
-                    ${playlist.tracks.length}
-                    ${playlist.tracks.length === 1 ? "song" : "songs"}
+                    ${songCount}
+                    ${songCount === 1 ? "song" : "songs"}
                 </p>
-
             `;
 
             card.addEventListener("click", function () {
-
                 openPlaylist(playlist.id);
-
             });
 
             elements.playlistGrid.appendChild(card);
-
         });
 
         elements.playlistsEmpty.style.display =
@@ -1450,7 +1648,6 @@
 
         elements.playlistCount.textContent =
             Library.getPlaylists().length;
-
     }
 
 
@@ -1459,7 +1656,6 @@
     ===================================================== */
 
     function openPlaylist(playlistId) {
-
         const playlist = Library.getPlaylist(playlistId);
 
         if (!playlist) {
@@ -1470,23 +1666,20 @@
         currentPlaylistId = playlistId;
 
         elements.playlistOverview.style.display = "none";
-
         elements.playlistDetail.classList.add("active");
 
         renderPlaylistDetail();
-
     }
 
 
     function renderPlaylistDetail() {
-
         const playlist = Library.getPlaylist(currentPlaylistId);
 
         if (!playlist) return;
 
-        const tracks = Library.getPlaylistTracks(
-            currentPlaylistId
-        );
+        let tracks = Library.getPlaylistTracks(currentPlaylistId);
+
+        tracks = tracks.filter(matchesSearch);
 
         document.getElementById(
             "detailPlaylistName"
@@ -1500,36 +1693,69 @@
         document.getElementById(
             "detailPlaylistCount"
         ).textContent =
-            tracks.length + (tracks.length === 1 ? " song" : " songs");
+            tracks.length +
+            (tracks.length === 1 ? " song" : " songs");
 
         elements.playlistTracks.innerHTML = "";
 
         tracks.forEach(function (track) {
-
             elements.playlistTracks.appendChild(
                 createTrackRow(track, "playlist")
             );
-
         });
 
         elements.playlistTracksEmpty.style.display =
             tracks.length ? "none" : "block";
 
+        elements.playAllPlaylist.disabled =
+            tracks.length === 0 ||
+            !tracks.some(function (track) {
+                return track.downloaded;
+            });
     }
 
+
+    /* =====================================================
+       PLAY ALL PLAYLIST
+    ===================================================== */
+
+    elements.playAllPlaylist.addEventListener(
+        "click",
+        async function () {
+            if (!currentPlaylistId) return;
+
+            const tracks =
+                Library.getPlaylistTracks(currentPlaylistId);
+
+            const downloadedTracks = tracks.filter(function (track) {
+                return track.downloaded;
+            });
+
+            if (!downloadedTracks.length) {
+                toast(
+                    "This playlist has no downloaded songs."
+                );
+                return;
+            }
+
+            await playOfflineQueue(downloadedTracks);
+        }
+    );
+
+
+    /* =====================================================
+       BACK TO PLAYLISTS
+    ===================================================== */
 
     document.getElementById("backToPlaylists").addEventListener(
         "click",
         function () {
-
             currentPlaylistId = null;
 
             elements.playlistDetail.classList.remove("active");
-
             elements.playlistOverview.style.display = "block";
 
             renderPlaylists();
-
         }
     );
 
@@ -1539,7 +1765,6 @@
     ===================================================== */
 
     function openPlaylistModal(playlist) {
-
         editingPlaylistId = playlist ? playlist.id : null;
 
         document.getElementById(
@@ -1557,18 +1782,13 @@
         elements.modal.classList.add("active");
 
         elements.playlistName.focus();
-
     }
 
 
     function closePlaylistModal() {
-
         elements.modal.classList.remove("active");
-
         elements.form.reset();
-
         editingPlaylistId = null;
-
     }
 
 
@@ -1587,16 +1807,13 @@
 
 
     elements.modal.addEventListener("click", function (event) {
-
         if (event.target === elements.modal) {
             closePlaylistModal();
         }
-
     });
 
 
     elements.form.addEventListener("submit", function (event) {
-
         event.preventDefault();
 
         const name = elements.playlistName.value.trim();
@@ -1604,48 +1821,47 @@
         const description =
             elements.playlistDescription.value.trim();
 
+        if (!name) {
+            toast("Enter a playlist name.");
+            return;
+        }
+
         try {
-
             if (editingPlaylistId) {
-
                 Library.updatePlaylist(editingPlaylistId, {
                     name: name,
                     description: description
                 });
 
                 toast("Playlist updated.");
-
             } else {
-
                 Library.createPlaylist(name, description);
 
                 toast("Playlist created.");
-
             }
 
             closePlaylistModal();
-
             renderAll();
 
+            if (currentPlaylistId) {
+                renderPlaylistDetail();
+            }
+
         } catch (error) {
-
-            toast(error.message);
-
+            toast(error.message || "Could not save playlist.");
         }
-
     });
 
 
     document.getElementById("renamePlaylistButton").addEventListener(
         "click",
         function () {
-
-            const playlist = Library.getPlaylist(currentPlaylistId);
+            const playlist =
+                Library.getPlaylist(currentPlaylistId);
 
             if (playlist) {
                 openPlaylistModal(playlist);
             }
-
         }
     );
 
@@ -1653,7 +1869,6 @@
     document.getElementById("deletePlaylistButton").addEventListener(
         "click",
         function () {
-
             if (!currentPlaylistId) return;
 
             if (!confirm("Delete this playlist?")) return;
@@ -1663,13 +1878,11 @@
             currentPlaylistId = null;
 
             elements.playlistDetail.classList.remove("active");
-
             elements.playlistOverview.style.display = "block";
 
             toast("Playlist deleted.");
 
             renderAll();
-
         }
     );
 
@@ -1679,25 +1892,20 @@
     ===================================================== */
 
     function showAddToPlaylistMenu(track) {
-
         const playlists = Library.getPlaylists();
 
         if (!playlists.length) {
-
             toast("Create a playlist first.");
-
             return;
-
         }
 
         const names = playlists.map(function (playlist, index) {
-
             return (index + 1) + ". " + playlist.name;
-
         }).join("\n");
 
         const choice = prompt(
-            "Choose a playlist:\n\n" + names +
+            "Choose a playlist:\n\n" +
+            names +
             "\n\nEnter the playlist number:"
         );
 
@@ -1705,18 +1913,16 @@
 
         const index = Number(choice) - 1;
 
-        if (!Number.isInteger(index) ||
+        if (
+            !Number.isInteger(index) ||
             index < 0 ||
-            index >= playlists.length) {
-
+            index >= playlists.length
+        ) {
             toast("Invalid playlist selection.");
-
             return;
-
         }
 
         try {
-
             const added = Library.addToPlaylist(
                 playlists[index].id,
                 track.id
@@ -1728,12 +1934,11 @@
                     : "Song is already in this playlist."
             );
 
+            renderPlaylists();
+
         } catch (error) {
-
-            toast(error.message);
-
+            toast(error.message || "Could not add song.");
         }
-
     }
 
 
@@ -1742,11 +1947,16 @@
     ===================================================== */
 
     elements.search.addEventListener("input", function () {
-
         searchQuery = this.value.trim().toLowerCase();
 
         renderAll();
 
+        if (
+            currentTab === "playlists" &&
+            currentPlaylistId
+        ) {
+            renderPlaylistDetail();
+        }
     });
 
 
@@ -1757,7 +1967,6 @@
     document.getElementById("clearDownloadsButton").addEventListener(
         "click",
         async function () {
-
             if (!Library.getDownloads().length) {
                 toast("There are no downloads to clear.");
                 return;
@@ -1775,10 +1984,13 @@
             if (success) {
                 toast("All downloads removed.");
                 renderAll();
+
+                if (currentPlaylistId) {
+                    renderPlaylistDetail();
+                }
             } else {
                 toast("Could not clear downloads.");
             }
-
         }
     );
 
@@ -1788,12 +2000,20 @@
     ===================================================== */
 
     async function renderStorage() {
+        try {
+            const info = await Library.getStorageInfo();
 
-        const info = await Library.getStorageInfo();
+            elements.storageAmount.textContent =
+                (info.totalAudioMB || 0) + " MB";
 
-        elements.storageAmount.textContent =
-            info.totalAudioMB + " MB";
+        } catch (error) {
+            console.warn(
+                "[Resona] Could not calculate storage:",
+                error
+            );
 
+            elements.storageAmount.textContent = "Unavailable";
+        }
     }
 
 
@@ -1802,15 +2022,14 @@
     ===================================================== */
 
     function renderAll() {
-
         renderStreamed();
-
         renderDownloads();
-
         renderPlaylists();
-
         renderStorage();
 
+        if (currentPlaylistId) {
+            renderPlaylistDetail();
+        }
     }
 
 
@@ -1839,28 +2058,29 @@
     ===================================================== */
 
     async function start() {
+        if (!Library) {
+            toast("Library service is unavailable.");
+            return;
+        }
 
         const ready = await Library.init();
 
         if (!ready) {
-
             toast("Library storage could not be opened.");
-
             return;
-
         }
 
         renderAll();
 
-        console.log("[Resona] Library interface ready.");
-
+        console.log(
+            "[Resona] Library interface ready."
+        );
     }
 
     start();
 
 })();
-
 </script>
 
 </body>
-          </html>
+    </html>
