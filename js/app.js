@@ -1,26 +1,33 @@
 /* =========================================================
    RESONA — APPLICATION CORE
    js/app.js
+   Version: 3.2.0
 
    Compatible with:
-   - player.js v3
+   - player.js v3.1
    - shell-bridge.js v2
-   - library.js v3
+   - library.js v3.2
 
    Responsibilities:
    - Application navigation
    - Catalogue loading
-   - Track rendering and search
-   - Likes and listening history
-   - Player controls and UI synchronization
+   - Search and track rendering
+   - Library integration
+   - Likes
+   - Listening history
+   - Playlists
+   - Downloads
+   - Player controls
+   - Basic settings
 
    The persistent audio engine belongs to shell.html.
-   This file does NOT create Audio() or overwrite ResonaPlayer.
+   This file never creates another Audio instance.
    ========================================================= */
 
 "use strict";
 
 (function (window, document) {
+
   if (window.__ResonaAppCoreLoaded) {
     console.warn("[Resona App] Already loaded.");
     return;
@@ -36,7 +43,12 @@
   const api = window.ResonaAPI || null;
   const player = window.ResonaPlayer || null;
   const bridge = window.ResonaShellBridge || null;
-  const library = window.ResonaLibrary || window.ResonaLib || null;
+
+  const library =
+    window.ResonaLibrary ||
+    window.ResonaLib ||
+    null;
+
   const ui = window.ResonaUI || null;
 
   /* =========================================================
@@ -44,23 +56,31 @@
      ========================================================= */
 
   const state = {
+
     initialized: false,
+    initializing: false,
+
     currentPage: "home",
 
     tracks: [],
 
     likedTracks: [],
     history: [],
+    playlists: [],
+    downloads: [],
 
     searchQuery: "",
 
     libraryTab: "liked",
 
-    selectedContinent: "",
-    selectedCountry: "",
-
     catalogueLoading: false,
-    catalogueLoaded: false
+    catalogueLoaded: false,
+
+    settings: {
+      autoplay: false,
+      highQuality: true
+    }
+
   };
 
   const VALID_PAGES = new Set([
@@ -91,8 +111,10 @@
     "one"
   ];
 
+  const SETTINGS_KEY = "app_settings";
+
   /* =========================================================
-     3. GENERAL UTILITIES
+     3. UTILITIES
      ========================================================= */
 
   function $(selector, root) {
@@ -119,24 +141,25 @@
 
   function storageKey(key) {
     const prefix =
-      (config.storage && config.storage.prefix) || "resona_";
+      (config.storage && config.storage.prefix) ||
+      "resona_";
 
     return prefix + key;
   }
 
   function readStorage(key, fallback) {
     try {
-      const raw = localStorage.getItem(storageKey(key));
+      const value = localStorage.getItem(
+        storageKey(key)
+      );
 
-      if (raw === null) {
-        return fallback;
-      }
-
-      return JSON.parse(raw);
+      return value === null
+        ? fallback
+        : JSON.parse(value);
 
     } catch (error) {
       console.warn(
-        "[Resona] Could not read storage:",
+        "[Resona] Storage read failed:",
         key,
         error
       );
@@ -155,7 +178,7 @@
       return true;
 
     } catch (error) {
-      console.warn(
+      console.error(
         "[Resona] Storage write failed:",
         key,
         error
@@ -166,13 +189,17 @@
   }
 
   function toast(message) {
-    if (ui && typeof ui.showToast === "function") {
+    if (
+      ui &&
+      typeof ui.showToast === "function"
+    ) {
       ui.showToast(message);
       return;
     }
 
     let element =
-      $("#resona-toast") || $("#toast");
+      $("#resona-toast") ||
+      $("#toast");
 
     if (!element) {
       element = document.createElement("div");
@@ -206,13 +233,10 @@
       Math.floor(Number(seconds) || 0)
     );
 
-    const minutes = Math.floor(value / 60);
-    const remaining = value % 60;
-
     return (
-      minutes +
+      Math.floor(value / 60) +
       ":" +
-      String(remaining).padStart(2, "0")
+      String(value % 60).padStart(2, "0")
     );
   }
 
@@ -234,43 +258,22 @@
       ""
     ).trim();
 
-    const artist = String(
-      input.artist ??
-      input.artist_name ??
-      ""
-    ).trim();
-
     if (!id || !title) {
       return null;
     }
 
-    const artwork = String(
-      input.artwork ??
-      input.artwork_url ??
-      input.album_artwork_url ??
-      input.cover_url ??
-      input.cover_art_url ??
-      input.image_url ??
-      input.image ??
-      ""
-    );
-
-    const audioUrl = String(
-      input.audioUrl ??
-      input.audio_url ??
-      input.stream_url ??
-      input.file_url ??
-      ""
-    );
-
     return {
       ...input,
 
-      id: id,
+      id,
 
-      title: title,
+      title,
 
-      artist: artist || "Unknown artist",
+      artist: String(
+        input.artist ??
+        input.artist_name ??
+        "Unknown artist"
+      ),
 
       album: String(
         input.album ??
@@ -278,9 +281,24 @@
         ""
       ),
 
-      artwork: artwork,
+      artwork: String(
+        input.artwork ??
+        input.artwork_url ??
+        input.album_artwork_url ??
+        input.cover_url ??
+        input.cover_art_url ??
+        input.image_url ??
+        input.image ??
+        ""
+      ),
 
-      audioUrl: audioUrl,
+      audioUrl: String(
+        input.audioUrl ??
+        input.audio_url ??
+        input.stream_url ??
+        input.file_url ??
+        ""
+      ),
 
       duration: Number(
         input.duration ??
@@ -288,20 +306,11 @@
         0
       ) || 0,
 
-      country: String(
-        input.country ?? ""
-      ),
+      genre: String(input.genre || ""),
+      country: String(input.country || ""),
+      continent: String(input.continent || "").toLowerCase(),
 
-      continent: String(
-        input.continent ?? ""
-      ).toLowerCase(),
-
-      genre: String(
-        input.genre ?? ""
-      ),
-
-      featured:
-        input.featured === true,
+      featured: input.featured === true,
 
       rightsConfirmed:
         input.rightsConfirmed === true ||
@@ -315,15 +324,11 @@
     }) || null;
   }
 
-  function getPageFromHash() {
-    return String(window.location.hash || "")
-      .replace(/^#\/?/, "")
-      .split("?")[0]
-      .toLowerCase();
-  }
-
   function getPlayerState() {
-    if (!player || typeof player.getState !== "function") {
+    if (
+      !player ||
+      typeof player.getState !== "function"
+    ) {
       return {};
     }
 
@@ -331,7 +336,7 @@
       return player.getState() || {};
     } catch (error) {
       console.warn(
-        "[Resona] Could not read player state:",
+        "[Resona] Player state unavailable:",
         error
       );
 
@@ -339,197 +344,52 @@
     }
   }
 
-  /* =========================================================
-     4. NAVIGATION
-     ========================================================= */
+  function getPageFromHash() {
+    return String(window.location.hash || "")
+      .replace(/^#\/?/, "")
+      .split("?")[0]
+      .toLowerCase();
+  }
 
-  function showPage(pageName, button, options) {
-    const target = String(
-      pageName || "home"
-    ).toLowerCase();
-
-    if (!VALID_PAGES.has(target)) {
-      toast("That page is not available.");
-      return false;
+  function callLibrary(method, args, fallback) {
+    if (
+      !library ||
+      typeof library[method] !== "function"
+    ) {
+      return fallback;
     }
-
-    const pageId = PAGE_MAP[target];
-    const pageElement = $("#" + pageId);
-
-    if (!pageElement) {
-      console.error(
-        "[Resona] Page missing:",
-        pageId
-      );
-
-      toast("Page could not be opened.");
-
-      return false;
-    }
-
-    // Hide all application pages.
-
-    Object.keys(PAGE_MAP).forEach(function (name) {
-      const element = $("#" + PAGE_MAP[name]);
-
-      if (!element) return;
-
-      element.classList.remove("active");
-
-      element.setAttribute(
-        "aria-hidden",
-        "true"
-      );
-
-      element.hidden = true;
-      element.style.display = "none";
-    });
-
-    // Display requested page.
-
-    pageElement.hidden = false;
-    pageElement.style.display = "";
-
-    pageElement.classList.add("active");
-
-    pageElement.setAttribute(
-      "aria-hidden",
-      "false"
-    );
-
-    state.currentPage = target;
-
-    writeStorage("last_page", target);
-
-    // Update navigation buttons.
-
-    $$(
-      "[data-navigate], [data-page-target], [data-page], .nav-button"
-    ).forEach(function (element) {
-      const buttonPage =
-        element.dataset.navigate ||
-        element.dataset.pageTarget ||
-        element.dataset.page ||
-        "";
-
-      element.classList.remove(
-        "active",
-        "on"
-      );
-
-      element.removeAttribute("aria-current");
-
-      if (buttonPage === target) {
-        element.classList.add(
-          "active",
-          "on"
-        );
-
-        element.setAttribute(
-          "aria-current",
-          "page"
-        );
-      }
-    });
-
-    if (button && button instanceof Element) {
-      button.classList.add(
-        "active",
-        "on"
-      );
-
-      button.setAttribute(
-        "aria-current",
-        "page"
-      );
-    }
-
-    // Update browser navigation.
-
-    if (!options || !options.fromHistory) {
-      try {
-        const newHash = "#" + target;
-
-        if (window.location.hash !== newHash) {
-          window.history.pushState(
-            { page: target },
-            "",
-            newHash
-          );
-        }
-
-      } catch (error) {
-        console.warn(
-          "[Resona] Navigation history warning:",
-          error
-        );
-      }
-    }
-
-    renderCurrentPage();
 
     try {
-      window.scrollTo({
-        top: 0,
-        behavior: "auto"
-      });
+      return library[method].apply(
+        library,
+        args || []
+      );
+
     } catch (error) {
-      // Some embedded browsers may not support this.
-    }
+      console.error(
+        "[Resona] Library operation failed:",
+        method,
+        error
+      );
 
-    return true;
-  }
-
-  function renderCurrentPage() {
-    switch (state.currentPage) {
-      case "home":
-        renderHome();
-        break;
-
-      case "library":
-        renderLibrary();
-        break;
-
-      case "explore":
-        renderExplore();
-        break;
-
-      case "search":
-        renderSearch();
-        break;
-
-      case "artists":
-        renderArtists();
-        break;
-
-      case "albums":
-        renderAlbums();
-        break;
-
-      case "playlists":
-        renderPlaylists();
-        break;
-
-      case "settings":
-        break;
-
-      default:
-        break;
+      return fallback;
     }
   }
 
   /* =========================================================
-     5. LIBRARY
+     4. LIBRARY DATA
      ========================================================= */
 
   function loadLibrary() {
+
+    /*
+       Likes currently remain in the App's persistent
+       storage because Library v3.2 does not yet expose
+       a proper liked-songs API.
+    */
+
     const liked = readStorage(
       "liked_tracks",
-      []
-    );
-
-    const history = readStorage(
-      "history",
       []
     );
 
@@ -537,9 +397,94 @@
       ? liked.map(String)
       : [];
 
-    state.history = Array.isArray(history)
-      ? history
+    /*
+       Listening history comes from ResonaLibrary.
+       The old App history is only used as migration
+       fallback when Library history is empty.
+    */
+
+    let libraryHistory = callLibrary(
+      "getHistory",
+      [],
+      []
+    );
+
+    if (!Array.isArray(libraryHistory)) {
+      libraryHistory = [];
+    }
+
+    if (!libraryHistory.length) {
+
+      const oldHistory = readStorage(
+        "history",
+        []
+      );
+
+      if (
+        Array.isArray(oldHistory) &&
+        oldHistory.length &&
+        library &&
+        typeof library.addToHistory === "function"
+      ) {
+        oldHistory.slice().reverse().forEach(function (item) {
+
+          const track = getTrackById(item.id) || item;
+
+          callLibrary(
+            "addToHistory",
+            [track],
+            null
+          );
+
+        });
+
+        libraryHistory = callLibrary(
+          "getHistory",
+          [],
+          []
+        );
+      }
+    }
+
+    state.history = Array.isArray(libraryHistory)
+      ? libraryHistory
       : [];
+
+    /*
+       Playlists come from ResonaLibrary where available.
+    */
+
+    const playlists = callLibrary(
+      "getPlaylists",
+      [],
+      null
+    );
+
+    state.playlists = Array.isArray(playlists)
+      ? playlists
+      : readStorage("playlists", []);
+
+    /*
+       Download metadata comes from ResonaLibrary.
+    */
+
+    const downloads = callLibrary(
+      "getSavedTracks",
+      [],
+      []
+    );
+
+    state.downloads = Array.isArray(downloads)
+      ? downloads
+      : [];
+
+  }
+
+  function saveLikes() {
+    return writeStorage(
+      "liked_tracks",
+      state.likedTracks
+    );
   }
 
   function isLiked(trackId) {
@@ -549,20 +494,19 @@
   }
 
   function toggleLike(trackId) {
-    const id = String(trackId);
+
+    const id = String(trackId || "");
 
     if (!id) return false;
 
     if (isLiked(id)) {
+
       state.likedTracks =
         state.likedTracks.filter(function (item) {
           return String(item) !== id;
         });
 
-      writeStorage(
-        "liked_tracks",
-        state.likedTracks
-      );
+      saveLikes();
 
       toast("Removed from liked songs.");
 
@@ -571,10 +515,7 @@
 
     state.likedTracks.push(id);
 
-    writeStorage(
-      "liked_tracks",
-      state.likedTracks
-    );
+    saveLikes();
 
     toast("Added to liked songs.");
 
@@ -582,24 +523,50 @@
   }
 
   function addHistory(track) {
+
     if (!track || !track.id) {
       return;
     }
 
-    state.history = state.history.filter(
-      function (item) {
-        return String(item.id) !== String(track.id);
+    if (
+      library &&
+      typeof library.addToHistory === "function"
+    ) {
+
+      callLibrary(
+        "addToHistory",
+        [track],
+        null
+      );
+
+      state.history = callLibrary(
+        "getHistory",
+        [],
+        state.history
+      );
+
+      if (!Array.isArray(state.history)) {
+        state.history = [];
       }
-    );
 
-    state.history.unshift({
-      id: track.id,
-      title: track.title,
-      artist: track.artist,
-      playedAt: new Date().toISOString()
-    });
+      return;
+    }
 
-    state.history = state.history.slice(0, 100);
+    /*
+       Fallback only if Library is unavailable.
+    */
+
+    state.history = [
+      {
+        id: track.id,
+        title: track.title,
+        artist: track.artist,
+        playedAt: new Date().toISOString()
+      },
+      ...state.history.filter(function (item) {
+        return String(item.id) !== String(track.id);
+      })
+    ].slice(0, 100);
 
     writeStorage(
       "history",
@@ -608,36 +575,44 @@
   }
 
   function clearLiked() {
+
     state.likedTracks = [];
 
-    writeStorage(
-      "liked_tracks",
-      []
-    );
+    saveLikes();
 
-    renderLibrary();
+    renderCurrentPage();
 
     toast("Liked songs cleared.");
   }
 
   function clearHistory() {
+
+    if (
+      library &&
+      typeof library.clearHistory === "function"
+    ) {
+      callLibrary(
+        "clearHistory",
+        [],
+        null
+      );
+    } else {
+      writeStorage("history", []);
+    }
+
     state.history = [];
 
-    writeStorage(
-      "history",
-      []
-    );
-
-    renderLibrary();
+    renderCurrentPage();
 
     toast("Listening history cleared.");
   }
 
   /* =========================================================
-     6. CATALOGUE
+     5. CATALOGUE
      ========================================================= */
 
   async function loadCatalogue() {
+
     if (state.catalogueLoading) {
       return false;
     }
@@ -653,7 +628,8 @@
     state.catalogueLoading = true;
 
     try {
-      let response = null;
+
+      let response;
 
       if (typeof api.getTracks === "function") {
         response = await api.getTracks();
@@ -665,11 +641,9 @@
         response = await api.get("/tracks");
 
       } else {
-        console.warn(
-          "[Resona] No supported catalogue API method found."
+        throw new Error(
+          "No supported catalogue API method."
         );
-
-        return false;
       }
 
       let list = [];
@@ -677,45 +651,35 @@
       if (Array.isArray(response)) {
         list = response;
 
-      } else if (
-        response &&
-        Array.isArray(response.tracks)
-      ) {
+      } else if (Array.isArray(response?.tracks)) {
         list = response.tracks;
 
-      } else if (
-        response &&
-        Array.isArray(response.data)
-      ) {
+      } else if (Array.isArray(response?.data)) {
         list = response.data;
 
       } else if (
-        response &&
-        response.data &&
-        Array.isArray(response.data.tracks)
+        Array.isArray(response?.data?.tracks)
       ) {
         list = response.data.tracks;
       }
 
-      const normalized = list
+      state.tracks = list
         .map(normalizeTrack)
         .filter(Boolean);
-
-      state.tracks = normalized;
 
       state.catalogueLoaded = true;
 
       console.info(
         "[Resona] Catalogue loaded:",
-        state.tracks.length,
-        "tracks"
+        state.tracks.length
       );
 
       return true;
 
     } catch (error) {
+
       console.error(
-        "[Resona] Catalogue error:",
+        "[Resona] Catalogue loading failed:",
         error
       );
 
@@ -729,10 +693,188 @@
   }
 
   /* =========================================================
-     7. PLAYER INTEGRATION
+     6. NAVIGATION
+     ========================================================= */
+
+  function showPage(pageName, button, options) {
+
+    const target = String(
+      pageName || "home"
+    ).toLowerCase();
+
+    if (!VALID_PAGES.has(target)) {
+      toast("That page is not available.");
+      return false;
+    }
+
+    const pageElement = $(
+      "#" + PAGE_MAP[target]
+    );
+
+    if (!pageElement) {
+
+      console.error(
+        "[Resona] Missing page:",
+        PAGE_MAP[target]
+      );
+
+      toast("Page could not be opened.");
+
+      return false;
+    }
+
+    Object.keys(PAGE_MAP).forEach(function (name) {
+
+      const element = $(
+        "#" + PAGE_MAP[name]
+      );
+
+      if (!element) return;
+
+      element.classList.remove("active");
+
+      element.hidden = true;
+
+      element.style.display = "none";
+
+      element.setAttribute(
+        "aria-hidden",
+        "true"
+      );
+
+    });
+
+    pageElement.hidden = false;
+    pageElement.style.display = "";
+
+    pageElement.classList.add("active");
+
+    pageElement.setAttribute(
+      "aria-hidden",
+      "false"
+    );
+
+    state.currentPage = target;
+
+    writeStorage(
+      "last_page",
+      target
+    );
+
+    $$(
+      "[data-navigate], [data-page-target], [data-page], .nav-button"
+    ).forEach(function (element) {
+
+      const buttonPage =
+        element.dataset.navigate ||
+        element.dataset.pageTarget ||
+        element.dataset.page ||
+        "";
+
+      element.classList.remove(
+        "active",
+        "on"
+      );
+
+      element.removeAttribute("aria-current");
+
+      if (buttonPage === target) {
+
+        element.classList.add(
+          "active",
+          "on"
+        );
+
+        element.setAttribute(
+          "aria-current",
+          "page"
+        );
+      }
+    });
+
+    if (button instanceof Element) {
+
+      button.classList.add(
+        "active",
+        "on"
+      );
+
+      button.setAttribute(
+        "aria-current",
+        "page"
+      );
+    }
+
+    if (!options?.fromHistory) {
+
+      const newHash = "#" + target;
+
+      if (window.location.hash !== newHash) {
+
+        window.history.pushState(
+          { page: target },
+          "",
+          newHash
+        );
+      }
+    }
+
+    renderCurrentPage();
+
+    try {
+      window.scrollTo({
+        top: 0,
+        behavior: "auto"
+      });
+    } catch (error) {}
+
+    return true;
+  }
+
+  function renderCurrentPage() {
+
+    switch (state.currentPage) {
+
+      case "home":
+        renderHome();
+        break;
+
+      case "explore":
+        renderExplore();
+        break;
+
+      case "search":
+        renderSearch();
+        break;
+
+      case "library":
+        renderLibrary();
+        break;
+
+      case "artists":
+        renderArtists();
+        break;
+
+      case "albums":
+        renderAlbums();
+        break;
+
+      case "playlists":
+        renderPlaylists();
+        break;
+
+      case "settings":
+        renderSettings();
+        break;
+    }
+  }
+
+  /* =========================================================
+     7. PLAYER
      ========================================================= */
 
   async function playTrackById(trackId) {
+
     if (
       !player ||
       typeof player.playTrack !== "function"
@@ -744,7 +886,7 @@
     const track = getTrackById(trackId);
 
     if (!track) {
-      toast("Track not found in catalogue.");
+      toast("Track not found.");
       return false;
     }
 
@@ -753,16 +895,6 @@
       return false;
     }
 
-    /*
-       PLAYER V3 QUEUE CONTRACT
-
-       Player v3 expects:
-       player.setQueue(tracks, startIndex)
-
-       It does not expect the queue array as the
-       second argument of playTrack().
-    */
-
     const queue = state.tracks.slice();
 
     const startIndex = queue.findIndex(function (item) {
@@ -770,18 +902,20 @@
     });
 
     try {
-      // Set the complete queue first.
 
       if (typeof player.setQueue === "function") {
-        await Promise.resolve(
+
+        const queueResult = await Promise.resolve(
           player.setQueue(
             queue,
             Math.max(0, startIndex)
           )
         );
-      }
 
-      // Start the selected track without replacing the queue.
+        if (queueResult === false) {
+          throw new Error("Could not set playback queue.");
+        }
+      }
 
       const result = await Promise.resolve(
         player.playTrack(track, {
@@ -790,8 +924,7 @@
       );
 
       if (result === false) {
-        toast("Unable to start playback.");
-        return false;
+        throw new Error("Playback request failed.");
       }
 
       addHistory(track);
@@ -801,8 +934,9 @@
       return true;
 
     } catch (error) {
+
       console.error(
-        "[Resona] Playback error:",
+        "[Resona] Playback failed:",
         error
       );
 
@@ -813,80 +947,61 @@
   }
 
   function togglePlayback() {
+
     if (!player) return;
 
-    try {
-      if (typeof player.toggle === "function") {
-        return player.toggle();
-      }
+    if (typeof player.toggle === "function") {
+      return player.toggle();
+    }
 
-      if (typeof player.togglePlayback === "function") {
-        return player.togglePlayback();
-      }
-
-    } catch (error) {
-      console.error(
-        "[Resona] Playback toggle failed:",
-        error
-      );
+    if (typeof player.togglePlayback === "function") {
+      return player.togglePlayback();
     }
   }
 
   function playNext() {
+
     if (!player) return;
 
-    try {
-      if (typeof player.next === "function") {
-        return player.next();
-      }
+    if (typeof player.next === "function") {
+      return player.next();
+    }
 
-      if (typeof player.playNext === "function") {
-        return player.playNext();
-      }
-
-    } catch (error) {
-      console.error(
-        "[Resona] Next track failed:",
-        error
-      );
+    if (typeof player.playNext === "function") {
+      return player.playNext();
     }
   }
 
   function playPrevious() {
+
     if (!player) return;
 
-    try {
-      if (typeof player.previous === "function") {
-        return player.previous();
-      }
+    if (typeof player.previous === "function") {
+      return player.previous();
+    }
 
-      if (typeof player.playPrevious === "function") {
-        return player.playPrevious();
-      }
-
-    } catch (error) {
-      console.error(
-        "[Resona] Previous track failed:",
-        error
-      );
+    if (typeof player.playPrevious === "function") {
+      return player.playPrevious();
     }
   }
 
   function toggleShuffle() {
+
     if (!player || typeof player.setShuffle !== "function") {
       toast("Shuffle is not available.");
       return;
     }
 
-    const currentState = getPlayerState();
-
-    const nextValue = !Boolean(currentState.shuffle);
+    const next = !Boolean(
+      getPlayerState().shuffle
+    );
 
     Promise.resolve(
-      player.setShuffle(nextValue)
-    ).catch(function (error) {
+      player.setShuffle(next)
+    ).then(updatePlayerUI).catch(function (error) {
+
       console.error(
-        "[Resona] Shuffle update failed:",
+        "[Resona] Shuffle failed:",
         error
       );
 
@@ -895,42 +1010,36 @@
   }
 
   function cycleRepeat() {
+
     if (!player || typeof player.setRepeat !== "function") {
       toast("Repeat is not available.");
       return;
     }
 
-    const currentState = getPlayerState();
-
-    const currentMode = String(
-      currentState.repeat || "off"
+    const current = String(
+      getPlayerState().repeat || "off"
     ).toLowerCase();
 
-    const currentIndex = REPEAT_MODES.indexOf(
-      currentMode
-    );
+    const index = REPEAT_MODES.indexOf(current);
 
-    const nextIndex =
-      (currentIndex + 1) % REPEAT_MODES.length;
-
-    const nextMode = REPEAT_MODES[nextIndex];
+    const next = REPEAT_MODES[
+      (index + 1) % REPEAT_MODES.length
+    ];
 
     Promise.resolve(
-      player.setRepeat(nextMode)
+      player.setRepeat(next)
     ).then(function () {
-      const labels = {
-        off: "Repeat off",
-        all: "Repeat all",
-        one: "Repeat one"
-      };
 
-      toast(labels[nextMode]);
+      toast(
+        "Repeat " + next
+      );
 
       updatePlayerUI();
 
     }).catch(function (error) {
+
       console.error(
-        "[Resona] Repeat update failed:",
+        "[Resona] Repeat failed:",
         error
       );
 
@@ -943,15 +1052,15 @@
      ========================================================= */
 
   function updatePlayerUI() {
-    const playerState = getPlayerState();
 
-    const track = playerState.currentTrack || null;
+    const ps = getPlayerState();
 
-    const playing = Boolean(
-      playerState.playing
-    );
+    const track = ps.currentTrack || null;
+
+    const playing = Boolean(ps.playing);
 
     function setText(selector, value) {
+
       const element = $(selector);
 
       if (element) {
@@ -961,25 +1070,23 @@
 
     setText(
       "#mini-player-title",
-      track ? track.title : "Nothing playing"
+      track?.title || "Nothing playing"
     );
 
     setText(
       "#mini-player-artist",
-      track ? track.artist : "Choose a track"
+      track?.artist || "Choose a track"
     );
 
     setText(
       "#now-playing-title",
-      track ? track.title : "Nothing playing"
+      track?.title || "Nothing playing"
     );
 
     setText(
       "#now-playing-artist",
-      track ? track.artist : "Choose a track to begin"
+      track?.artist || "Choose a track to begin"
     );
-
-    // Artwork.
 
     const artwork = track
       ? (
@@ -993,38 +1100,34 @@
         )
       : "";
 
-    const miniCover = $("#mini-player-cover");
-    const nowPlayingCover = $("#now-playing-cover");
+    [
+      "#mini-player-cover",
+      "#now-playing-cover"
+    ].forEach(function (selector) {
 
-    if (miniCover) {
+      const image = $(selector);
+
+      if (!image) return;
+
       if (artwork) {
-        miniCover.src = artwork;
+        image.src = artwork;
       } else {
-        miniCover.removeAttribute("src");
+        image.removeAttribute("src");
       }
-    }
+    });
 
-    if (nowPlayingCover) {
-      if (artwork) {
-        nowPlayingCover.src = artwork;
-      } else {
-        nowPlayingCover.removeAttribute("src");
-      }
-    }
-
-    // Play/pause buttons.
-
-    const label = playing ? "❚❚" : "▶";
+    const icon = playing ? "❚❚" : "▶";
 
     [
       "#mini-player-toggle",
       "#player-toggle"
     ].forEach(function (selector) {
+
       const button = $(selector);
 
       if (!button) return;
 
-      button.textContent = label;
+      button.textContent = icon;
 
       button.setAttribute(
         "aria-label",
@@ -1032,87 +1135,78 @@
       );
     });
 
-    // Mini-player visibility.
-
     const miniPlayer = $("#mini-player");
 
     if (miniPlayer) {
       miniPlayer.hidden = !track;
     }
 
-    // Progress.
+    const duration = Number(ps.duration || 0);
 
-    const duration = Number(
-      playerState.duration || 0
-    );
+    const currentTime = Number(ps.currentTime || 0);
 
-    const currentTime = Number(
-      playerState.currentTime || 0
-    );
+    const progress = $("#player-progress-fill");
 
-    const progressFill = $("#player-progress-fill");
+    if (progress) {
 
-    if (progressFill) {
       const percentage = duration > 0
         ? Math.min(
             100,
-            (currentTime / duration) * 100
+            currentTime / duration * 100
           )
         : 0;
 
-      progressFill.style.width =
+      progress.style.width =
         percentage + "%";
     }
 
-    const currentTimeElement = $("#player-current-time");
-    const durationElement = $("#player-duration");
+    setText(
+      "#player-current-time",
+      formatTime(currentTime)
+    );
 
-    if (currentTimeElement) {
-      currentTimeElement.textContent =
-        formatTime(currentTime);
-    }
+    setText(
+      "#player-duration",
+      formatTime(duration)
+    );
 
-    if (durationElement) {
-      durationElement.textContent =
-        formatTime(duration);
-    }
-
-    // Shuffle and repeat button states.
-
-    const shuffleButton = $(
+    const shuffle = $(
       '[data-resona-action="shuffle"]'
     );
 
-    if (shuffleButton) {
-      shuffleButton.setAttribute(
+    if (shuffle) {
+
+      shuffle.setAttribute(
         "aria-pressed",
-        String(Boolean(playerState.shuffle))
+        String(Boolean(ps.shuffle))
       );
     }
 
-    const repeatButton = $(
+    const repeat = $(
       '[data-resona-action="repeat"]'
     );
 
-    if (repeatButton) {
-      repeatButton.setAttribute(
+    if (repeat) {
+
+      repeat.setAttribute(
         "data-repeat-mode",
-        String(playerState.repeat || "off")
+        String(ps.repeat || "off")
       );
 
-      repeatButton.setAttribute(
+      repeat.setAttribute(
         "aria-label",
-        "Repeat: " + String(playerState.repeat || "off")
+        "Repeat: " + String(ps.repeat || "off")
       );
     }
   }
 
   function bindPlayerEvents() {
+
     if (!player || typeof player.on !== "function") {
       return;
     }
 
-    const events = [
+    [
       "resona:play",
       "resona:pause",
       "resona:track-change",
@@ -1120,18 +1214,18 @@
       "resona:time-update",
       "resona:ended",
       "resona:queue-change"
-    ];
+    ].forEach(function (eventName) {
 
-    events.forEach(function (eventName) {
       try {
         player.on(
           eventName,
-          updatePlayerUI
+          function () {
+            updatePlayerUI();
+          }
         );
-
       } catch (error) {
         console.warn(
-          "[Resona] Player event binding warning:",
+          "[Resona] Could not bind player event:",
           eventName,
           error
         );
@@ -1144,6 +1238,7 @@
      ========================================================= */
 
   function trackRow(track) {
+
     const liked = isLiked(track.id);
 
     const artwork = track.artwork
@@ -1157,6 +1252,7 @@
         );
 
     return (
+
       '<article class="row resona-track-row">' +
 
         '<button type="button" class="m resona-track-info" ' +
@@ -1205,20 +1301,17 @@
   }
 
   function renderTrackList(selector, tracks, emptyMessage) {
+
     const container = $(selector);
 
     if (!container) return;
 
     if (!Array.isArray(tracks) || !tracks.length) {
+
       container.innerHTML =
         '<div class="empty-state">' +
-
           '<div class="empty-icon">♫</div>' +
-
-          '<p>' +
-            escapeHtml(emptyMessage) +
-          '</p>' +
-
+          '<p>' + escapeHtml(emptyMessage) + '</p>' +
         '</div>';
 
       return;
@@ -1234,17 +1327,16 @@
      ========================================================= */
 
   function renderHome() {
+
     const featured = state.tracks.filter(function (track) {
       return track.featured;
     });
 
-    const list = featured.length
-      ? featured
-      : state.tracks.slice(0, 12);
-
     renderTrackList(
       "#featured-tracks",
-      list,
+      featured.length
+        ? featured
+        : state.tracks.slice(0, 12),
       "No featured music available yet."
     );
 
@@ -1256,7 +1348,7 @@
 
     const recent = state.history
       .map(function (item) {
-        return getTrackById(item.id);
+        return getTrackById(item.id) || normalizeTrack(item);
       })
       .filter(Boolean)
       .slice(0, 8);
@@ -1269,13 +1361,14 @@
   }
 
   function renderLibrary() {
+
     const liked = state.likedTracks
       .map(getTrackById)
       .filter(Boolean);
 
     const history = state.history
       .map(function (item) {
-        return getTrackById(item.id);
+        return getTrackById(item.id) || normalizeTrack(item);
       })
       .filter(Boolean);
 
@@ -1291,23 +1384,15 @@
       "Your listening history is empty."
     );
 
-    /*
-       Downloads are managed by ResonaLibrary.
-
-       We deliberately do not pretend that the app's
-       separate localStorage history is the download store.
-       The download UI will be connected in the Library
-       integration stage.
-    */
-
     renderTrackList(
       "#saved-tracks",
-      [],
+      state.downloads,
       "Your saved downloads will appear here."
     );
   }
 
   function renderExplore() {
+
     renderTrackList(
       "#explore-tracks",
       state.tracks,
@@ -1316,6 +1401,7 @@
   }
 
   function renderSearch() {
+
     const query = String(
       state.searchQuery || ""
     ).trim().toLowerCase();
@@ -1323,6 +1409,7 @@
     const results = !query
       ? []
       : state.tracks.filter(function (track) {
+
           return (
             track.title.toLowerCase().includes(query) ||
             track.artist.toLowerCase().includes(query) ||
@@ -1342,16 +1429,16 @@
   }
 
   function renderArtists() {
+
     const artists = new Map();
 
     state.tracks.forEach(function (track) {
-      const name = track.artist;
 
-      if (!artists.has(name)) {
-        artists.set(name, []);
+      if (!artists.has(track.artist)) {
+        artists.set(track.artist, []);
       }
 
-      artists.get(name).push(track);
+      artists.get(track.artist).push(track);
     });
 
     const container = $("#artists-list");
@@ -1359,6 +1446,7 @@
     if (!container) return;
 
     if (!artists.size) {
+
       container.innerHTML =
         '<div class="empty-state">Artists will appear here.</div>';
 
@@ -1367,7 +1455,9 @@
 
     container.innerHTML = Array.from(artists.entries())
       .map(function (entry) {
+
         return (
+
           '<article class="row">' +
 
             '<button type="button" data-action="artist-search" ' +
@@ -1391,9 +1481,11 @@
   }
 
   function renderAlbums() {
+
     const albums = new Map();
 
     state.tracks.forEach(function (track) {
+
       if (!track.album) return;
 
       if (!albums.has(track.album)) {
@@ -1408,6 +1500,7 @@
     if (!container) return;
 
     if (!albums.size) {
+
       container.innerHTML =
         '<div class="empty-state">Albums will appear here.</div>';
 
@@ -1416,7 +1509,9 @@
 
     container.innerHTML = Array.from(albums.entries())
       .map(function (entry) {
+
         return (
+
           '<article class="row">' +
 
             '<button type="button" data-action="album-search" ' +
@@ -1440,22 +1535,17 @@
   }
 
   function renderPlaylists() {
+
     const container = $("#playlists-list");
 
     if (!container) return;
 
-    /*
-       Playlist rendering remains compatible with the
-       existing app storage while we prepare the single
-       Library storage integration.
-    */
+    const playlists = Array.isArray(state.playlists)
+      ? state.playlists
+      : [];
 
-    const playlists = readStorage(
-      "playlists",
-      []
-    );
+    if (!playlists.length) {
 
-    if (!Array.isArray(playlists) || !playlists.length) {
       container.innerHTML =
         '<div class="empty-state">' +
           'Your playlists will appear here.' +
@@ -1466,7 +1556,9 @@
 
     container.innerHTML = playlists
       .map(function (playlist, index) {
+
         return (
+
           '<article class="row">' +
 
             '<button type="button" data-action="open-playlist" ' +
@@ -1485,10 +1577,100 @@
   }
 
   /* =========================================================
-     11. SEARCH
+     11. SETTINGS
+     ========================================================= */
+
+  function loadSettings() {
+
+    const saved = readStorage(
+      SETTINGS_KEY,
+      {}
+    );
+
+    state.settings = Object.assign(
+      {},
+      state.settings,
+      saved && typeof saved === "object"
+        ? saved
+        : {}
+    );
+  }
+
+  function saveSettings() {
+
+    writeStorage(
+      SETTINGS_KEY,
+      state.settings
+    );
+  }
+
+  function renderSettings() {
+
+    const container = $("#settings-page");
+
+    if (!container) return;
+
+    /*
+       Only render the settings panel if the existing
+       page does not already contain settings controls.
+    */
+
+    if (
+      container.querySelector("[data-setting]")
+    ) {
+      return;
+    }
+
+    container.insertAdjacentHTML(
+      "beforeend",
+
+      '<section class="resona-settings">' +
+
+        '<h2>Playback</h2>' +
+
+        '<label class="setting-row">' +
+
+          '<span>Autoplay</span>' +
+
+          '<input type="checkbox" ' +
+            'data-setting="autoplay" ' +
+            (state.settings.autoplay ? "checked" : "") +
+          '>' +
+
+        '</label>' +
+
+        '<label class="setting-row">' +
+
+          '<span>High quality preference</span>' +
+
+          '<input type="checkbox" ' +
+            'data-setting="highQuality" ' +
+            (state.settings.highQuality ? "checked" : "") +
+          '>' +
+
+        '</label>' +
+
+        '<p class="settings-note">' +
+          'Playback quality options depend on the audio ' +
+          'formats available for each track.' +
+        '</p>' +
+
+        '<h2>Application</h2>' +
+
+        '<p>Resona application settings</p>' +
+
+        '<p>Version 3.2.0</p>' +
+
+      '</section>'
+    );
+  }
+
+  /* =========================================================
+     12. SEARCH
      ========================================================= */
 
   function renderExploreSearch() {
+
     const input = $("#explore-search-input");
 
     if (!input) return;
@@ -1500,6 +1682,7 @@
     const results = !query
       ? state.tracks
       : state.tracks.filter(function (track) {
+
           return (
             track.title.toLowerCase().includes(query) ||
             track.artist.toLowerCase().includes(query) ||
@@ -1517,6 +1700,7 @@
   }
 
   function searchArtist(name) {
+
     state.searchQuery = String(name || "");
 
     showPage("search");
@@ -1531,6 +1715,7 @@
   }
 
   function searchAlbum(name) {
+
     state.searchQuery = String(name || "");
 
     showPage("search");
@@ -1545,29 +1730,30 @@
   }
 
   /* =========================================================
-     12. EVENT HANDLING
+     13. EVENT HANDLING
      ========================================================= */
 
   function bindNavigationAndTrackEvents() {
+
     document.addEventListener("click", function (event) {
+
       const target = event.target;
 
       if (!(target instanceof Element)) return;
 
-      // Navigation.
-
       const pageButton = target.closest(
-        "[data-navigate], [data-page-target], [data-page]"
+        "[data-navigate], [data-page-target], [data-page], .nav-button"
       );
 
       if (pageButton) {
+
         const page =
           pageButton.dataset.navigate ||
           pageButton.dataset.pageTarget ||
-          pageButton.dataset.page ||
-          "";
+          pageButton.dataset.page;
 
         if (page && VALID_PAGES.has(page)) {
+
           event.preventDefault();
 
           showPage(
@@ -1579,8 +1765,6 @@
         }
       }
 
-      // Track actions.
-
       const actionButton = target.closest(
         "[data-action]"
       );
@@ -1589,10 +1773,10 @@
 
       const action = actionButton.dataset.action;
 
-      const trackId =
-        actionButton.dataset.trackId;
+      const trackId = actionButton.dataset.trackId;
 
       if (action === "play" && trackId) {
+
         event.preventDefault();
 
         playTrackById(trackId);
@@ -1601,6 +1785,7 @@
       }
 
       if (action === "like" && trackId) {
+
         event.preventDefault();
 
         toggleLike(trackId);
@@ -1611,6 +1796,7 @@
       }
 
       if (action === "artist-search") {
+
         event.preventDefault();
 
         searchArtist(
@@ -1621,6 +1807,7 @@
       }
 
       if (action === "album-search") {
+
         event.preventDefault();
 
         searchAlbum(
@@ -1629,24 +1816,46 @@
 
         return;
       }
+
+      if (action === "open-playlist") {
+
+        event.preventDefault();
+
+        const index = Number(
+          actionButton.dataset.playlistIndex
+        );
+
+        const playlist = state.playlists[index];
+
+        if (playlist) {
+          toast(
+            "Playlist selected: " +
+            (playlist.name || "Untitled playlist")
+          );
+        }
+
+        return;
+      }
     });
   }
 
   function bindSearchEvents() {
+
     [
       "#search-input",
       "#explore-search-input"
     ].forEach(function (selector) {
+
       const input = $(selector);
 
       if (!input) return;
 
       input.addEventListener("input", function () {
+
         state.searchQuery = input.value || "";
 
         if (selector === "#search-input") {
           renderSearch();
-
         } else {
           renderExploreSearch();
         }
@@ -1655,7 +1864,9 @@
   }
 
   function bindPlayerControlEvents() {
+
     document.addEventListener("click", function (event) {
+
       const target = event.target;
 
       if (!(target instanceof Element)) return;
@@ -1676,6 +1887,7 @@
         id === "mini-player-toggle" ||
         id === "player-toggle"
       ) {
+
         event.preventDefault();
         event.stopPropagation();
 
@@ -1688,6 +1900,7 @@
         id === "mini-player-next" ||
         id === "player-next"
       ) {
+
         event.preventDefault();
 
         playNext();
@@ -1699,6 +1912,7 @@
         id === "mini-player-previous" ||
         id === "player-previous"
       ) {
+
         event.preventDefault();
 
         playPrevious();
@@ -1707,6 +1921,7 @@
       }
 
       if (id === "now-playing-close") {
+
         event.preventDefault();
 
         const overlay = $("#now-playing");
@@ -1720,6 +1935,7 @@
       }
 
       if (id === "mini-player-open") {
+
         event.preventDefault();
 
         const overlay = $("#now-playing");
@@ -1733,6 +1949,7 @@
       }
 
       if (id === "player-progress-track") {
+
         if (!player || typeof player.seek !== "function") {
           return;
         }
@@ -1749,23 +1966,21 @@
           )
         );
 
-        const playerState = getPlayerState();
-
         const duration = Number(
-          playerState.duration || 0
+          getPlayerState().duration || 0
         );
 
         if (duration > 0) {
-          player.seek(
-            ratio * duration
-          );
+          player.seek(ratio * duration);
         }
       }
     });
   }
 
   function bindResonaActionEvents() {
+
     document.addEventListener("click", function (event) {
+
       const target = event.target;
 
       if (!(target instanceof Element)) return;
@@ -1777,7 +1992,9 @@
       if (!action) return;
 
       switch (action.dataset.resonaAction) {
+
         case "clear-liked":
+
           event.preventDefault();
 
           clearLiked();
@@ -1785,6 +2002,7 @@
           break;
 
         case "clear-history":
+
           event.preventDefault();
 
           clearHistory();
@@ -1792,10 +2010,13 @@
           break;
 
         case "refresh":
+
           event.preventDefault();
 
           loadCatalogue().then(function (success) {
+
             if (success) {
+
               renderCurrentPage();
 
               toast("Catalogue refreshed.");
@@ -1805,6 +2026,7 @@
           break;
 
         case "shuffle":
+
           event.preventDefault();
 
           toggleShuffle();
@@ -1812,6 +2034,7 @@
           break;
 
         case "repeat":
+
           event.preventDefault();
 
           cycleRepeat();
@@ -1819,39 +2042,68 @@
           break;
       }
     });
+
+    document.addEventListener("change", function (event) {
+
+      const target = event.target;
+
+      if (!(target instanceof Element)) return;
+
+      const setting = target.dataset.setting;
+
+      if (!setting) return;
+
+      if (
+        Object.prototype.hasOwnProperty.call(
+          state.settings,
+          setting
+        )
+      ) {
+
+        state.settings[setting] = Boolean(target.checked);
+
+        saveSettings();
+
+        toast("Setting saved.");
+      }
+    });
   }
 
   function bindBrowserNavigation() {
+
     window.addEventListener("popstate", function () {
+
       const page = getPageFromHash();
 
-      if (VALID_PAGES.has(page)) {
-        showPage(page, null, {
-          fromHistory: true
-        });
-
-      } else {
-        showPage("home", null, {
-          fromHistory: true
-        });
-      }
+      showPage(
+        VALID_PAGES.has(page)
+          ? page
+          : "home",
+        null,
+        { fromHistory: true }
+      );
     });
 
     window.addEventListener("hashchange", function () {
+
       const page = getPageFromHash();
 
       if (
         VALID_PAGES.has(page) &&
         page !== state.currentPage
       ) {
-        showPage(page, null, {
-          fromHistory: true
-        });
+
+        showPage(
+          page,
+          null,
+          { fromHistory: true }
+        );
       }
     });
   }
 
   function bindEvents() {
+
     bindNavigationAndTrackEvents();
 
     bindSearchEvents();
@@ -1864,122 +2116,151 @@
   }
 
   /* =========================================================
-     13. INITIALIZATION
+     14. INITIALIZATION
      ========================================================= */
 
   async function init() {
-    if (state.initialized) return;
 
-    state.initialized = true;
+    if (state.initialized || state.initializing) {
+      return;
+    }
+
+    state.initializing = true;
 
     console.info(
       "[Resona App] Initializing..."
     );
 
-    loadLibrary();
+    try {
 
-    bindEvents();
+      loadSettings();
 
-    // Initialize the existing shell-aware player.
+      bindEvents();
 
-    if (player && typeof player.init === "function") {
-      try {
-        await Promise.resolve(
-          player.init()
-        );
+      if (
+        player &&
+        typeof player.init === "function"
+      ) {
 
-      } catch (error) {
-        console.warn(
-          "[Resona] Player initialization warning:",
-          error
-        );
+        try {
+          await Promise.resolve(
+            player.init()
+          );
+        } catch (error) {
+
+          console.warn(
+            "[Resona] Player initialization warning:",
+            error
+          );
+        }
       }
-    }
 
-    bindPlayerEvents();
+      bindPlayerEvents();
 
-    // Load catalogue.
+      await loadCatalogue();
 
-    await loadCatalogue();
+      loadLibrary();
 
-    // Restore the last valid page.
+      const hashPage = getPageFromHash();
 
-    const hashPage = getPageFromHash();
+      const savedPage = readStorage(
+        "last_page",
+        "home"
+      );
 
-    const savedPage = readStorage(
-      "last_page",
-      "home"
-    );
+      const startPage = VALID_PAGES.has(hashPage)
+        ? hashPage
+        : VALID_PAGES.has(savedPage)
+          ? savedPage
+          : "home";
 
-    const startPage = VALID_PAGES.has(hashPage)
-      ? hashPage
-      : VALID_PAGES.has(savedPage)
-        ? savedPage
-        : "home";
+      showPage(
+        startPage,
+        null,
+        { fromHistory: true }
+      );
 
-    showPage(
-      startPage,
-      null,
-      {
-        fromHistory: true
-      }
-    );
+      updatePlayerUI();
 
-    updatePlayerUI();
+      state.initialized = true;
 
-    console.info(
-      "[Resona App] Initialized.",
-      "Tracks:",
-      state.tracks.length
-    );
-
-    if (player) {
       console.info(
-        "[Resona App] Existing ResonaPlayer connected."
+        "[Resona App] Initialized.",
+        "Tracks:",
+        state.tracks.length
       );
-    } else {
-      console.warn(
-        "[Resona App] ResonaPlayer unavailable."
-      );
-    }
 
-    if (bridge) {
       console.info(
-        "[Resona App] Shell bridge detected."
+        "[Resona App] Library:",
+        library ? "Connected" : "Unavailable"
       );
+
+      console.info(
+        "[Resona App] Player:",
+        player ? "Connected" : "Unavailable"
+      );
+
+      console.info(
+        "[Resona App] Shell bridge:",
+        bridge ? "Detected" : "Not detected"
+      );
+
+    } catch (error) {
+
+      console.error(
+        "[Resona App] Initialization failed:",
+        error
+      );
+
+      toast("Resona could not initialize completely.");
+
+    } finally {
+      state.initializing = false;
     }
   }
 
   /* =========================================================
-     14. PUBLIC APPLICATION API
+     15. PUBLIC APPLICATION API
      ========================================================= */
 
   window.ResonaApp = {
-    init: init,
 
-    showPage: showPage,
+    init,
 
-    playTrackById: playTrackById,
+    showPage,
 
-    toggleLike: toggleLike,
+    playTrackById,
 
-    loadCatalogue: loadCatalogue,
+    toggleLike,
 
-    renderCurrentPage: renderCurrentPage,
+    loadCatalogue,
 
-    updatePlayerUI: updatePlayerUI,
+    renderCurrentPage,
 
-    toggleShuffle: toggleShuffle,
+    updatePlayerUI,
 
-    cycleRepeat: cycleRepeat,
+    toggleShuffle,
+
+    cycleRepeat,
+
+    clearLiked,
+
+    clearHistory,
 
     getState: function () {
+
       return Object.assign({}, state, {
+
         tracks: state.tracks.slice(),
 
         likedTracks: state.likedTracks.slice(),
 
-        history: state.history.slice()
+        history: state.history.slice(),
+
+        playlists: state.playlists.slice(),
+
+        downloads: state.downloads.slice()
+
       });
     },
 
@@ -1987,11 +2268,21 @@
       return state.tracks.slice();
     },
 
-    getTrackById: getTrackById
+    getTrackById,
+
+    refreshLibrary: function () {
+
+      loadLibrary();
+
+      renderCurrentPage();
+
+      return true;
+    }
+
   };
 
   /* =========================================================
-     15. LEGACY COMPATIBILITY
+     16. LEGACY COMPATIBILITY
      ========================================================= */
 
   window.showPage = showPage;
@@ -2003,10 +2294,11 @@
   window.prevSong = playPrevious;
 
   /* =========================================================
-     16. AUTO START
+     17. AUTO START
      ========================================================= */
 
   if (document.readyState === "loading") {
+
     document.addEventListener(
       "DOMContentLoaded",
       init,
@@ -2014,6 +2306,7 @@
     );
 
   } else {
+
     init();
   }
 
