@@ -1,8 +1,21 @@
 /* =========================================================
    RESONA — APPLICATION CORE
    js/app.js
-   Compatible with player.js v3 + shell-bridge.js
-   Does NOT create Audio() or overwrite ResonaPlayer
+
+   Compatible with:
+   - player.js v3
+   - shell-bridge.js v2
+   - library.js v3
+
+   Responsibilities:
+   - Application navigation
+   - Catalogue loading
+   - Track rendering and search
+   - Likes and listening history
+   - Player controls and UI synchronization
+
+   The persistent audio engine belongs to shell.html.
+   This file does NOT create Audio() or overwrite ResonaPlayer.
    ========================================================= */
 
 "use strict";
@@ -16,13 +29,14 @@
   window.__ResonaAppCoreLoaded = true;
 
   /* =========================================================
-     1. SAFE MODULE REFERENCES
+     1. MODULE REFERENCES
      ========================================================= */
 
   const config = window.ResonaConfig || {};
   const api = window.ResonaAPI || null;
   const player = window.ResonaPlayer || null;
   const bridge = window.ResonaShellBridge || null;
+  const library = window.ResonaLibrary || window.ResonaLib || null;
   const ui = window.ResonaUI || null;
 
   /* =========================================================
@@ -32,13 +46,21 @@
   const state = {
     initialized: false,
     currentPage: "home",
+
     tracks: [],
+
     likedTracks: [],
     history: [],
+
     searchQuery: "",
+
     libraryTab: "liked",
+
     selectedContinent: "",
-    selectedCountry: ""
+    selectedCountry: "",
+
+    catalogueLoading: false,
+    catalogueLoaded: false
   };
 
   const VALID_PAGES = new Set([
@@ -63,8 +85,14 @@
     settings: "settings-page"
   };
 
+  const REPEAT_MODES = [
+    "off",
+    "all",
+    "one"
+  ];
+
   /* =========================================================
-     3. UTILITIES
+     3. GENERAL UTILITIES
      ========================================================= */
 
   function $(selector, root) {
@@ -100,8 +128,19 @@
     try {
       const raw = localStorage.getItem(storageKey(key));
 
-      return raw === null ? fallback : JSON.parse(raw);
+      if (raw === null) {
+        return fallback;
+      }
+
+      return JSON.parse(raw);
+
     } catch (error) {
+      console.warn(
+        "[Resona] Could not read storage:",
+        key,
+        error
+      );
+
       return fallback;
     }
   }
@@ -114,8 +153,14 @@
       );
 
       return true;
+
     } catch (error) {
-      console.warn("[Resona] Storage write failed:", error);
+      console.warn(
+        "[Resona] Storage write failed:",
+        key,
+        error
+      );
+
       return false;
     }
   }
@@ -131,12 +176,19 @@
 
     if (!element) {
       element = document.createElement("div");
+
       element.id = "resona-toast";
-      element.setAttribute("role", "status");
+
+      element.setAttribute(
+        "role",
+        "status"
+      );
+
       document.body.appendChild(element);
     }
 
     element.textContent = String(message);
+
     element.classList.add("show");
     element.style.display = "block";
 
@@ -148,51 +200,87 @@
     }, 2800);
   }
 
+  function formatTime(seconds) {
+    const value = Math.max(
+      0,
+      Math.floor(Number(seconds) || 0)
+    );
+
+    const minutes = Math.floor(value / 60);
+    const remaining = value % 60;
+
+    return (
+      minutes +
+      ":" +
+      String(remaining).padStart(2, "0")
+    );
+  }
+
   function normalizeTrack(input) {
     if (!input || typeof input !== "object") {
       return null;
     }
 
     const id = String(
-      input.id ?? input.track_id ?? ""
+      input.id ??
+      input.track_id ??
+      input.trackId ??
+      ""
     ).trim();
 
     const title = String(
-      input.title ?? input.name ?? ""
+      input.title ??
+      input.name ??
+      ""
     ).trim();
 
     const artist = String(
-      input.artist ?? input.artist_name ?? ""
+      input.artist ??
+      input.artist_name ??
+      ""
     ).trim();
 
     if (!id || !title) {
       return null;
     }
 
+    const artwork = String(
+      input.artwork ??
+      input.artwork_url ??
+      input.album_artwork_url ??
+      input.cover_url ??
+      input.cover_art_url ??
+      input.image_url ??
+      input.image ??
+      ""
+    );
+
+    const audioUrl = String(
+      input.audioUrl ??
+      input.audio_url ??
+      input.stream_url ??
+      input.file_url ??
+      ""
+    );
+
     return {
       ...input,
 
       id: id,
+
       title: title,
+
       artist: artist || "Unknown artist",
 
       album: String(
-        input.album ?? input.album_title ?? ""
-      ),
-
-      artwork: String(
-        input.artwork ??
-        input.cover_url ??
-        input.artwork_url ??
+        input.album ??
+        input.album_title ??
         ""
       ),
 
-      audioUrl: String(
-        input.audioUrl ??
-        input.audio_url ??
-        input.stream_url ??
-        ""
-      ),
+      artwork: artwork,
+
+      audioUrl: audioUrl,
 
       duration: Number(
         input.duration ??
@@ -200,15 +288,20 @@
         0
       ) || 0,
 
-      country: String(input.country ?? ""),
+      country: String(
+        input.country ?? ""
+      ),
 
       continent: String(
         input.continent ?? ""
       ).toLowerCase(),
 
-      genre: String(input.genre ?? ""),
+      genre: String(
+        input.genre ?? ""
+      ),
 
-      featured: input.featured === true,
+      featured:
+        input.featured === true,
 
       rightsConfirmed:
         input.rightsConfirmed === true ||
@@ -227,6 +320,23 @@
       .replace(/^#\/?/, "")
       .split("?")[0]
       .toLowerCase();
+  }
+
+  function getPlayerState() {
+    if (!player || typeof player.getState !== "function") {
+      return {};
+    }
+
+    try {
+      return player.getState() || {};
+    } catch (error) {
+      console.warn(
+        "[Resona] Could not read player state:",
+        error
+      );
+
+      return {};
+    }
   }
 
   /* =========================================================
@@ -253,6 +363,7 @@
       );
 
       toast("Page could not be opened.");
+
       return false;
     }
 
@@ -264,7 +375,12 @@
       if (!element) return;
 
       element.classList.remove("active");
-      element.setAttribute("aria-hidden", "true");
+
+      element.setAttribute(
+        "aria-hidden",
+        "true"
+      );
+
       element.hidden = true;
       element.style.display = "none";
     });
@@ -273,14 +389,19 @@
 
     pageElement.hidden = false;
     pageElement.style.display = "";
+
     pageElement.classList.add("active");
-    pageElement.setAttribute("aria-hidden", "false");
+
+    pageElement.setAttribute(
+      "aria-hidden",
+      "false"
+    );
 
     state.currentPage = target;
 
     writeStorage("last_page", target);
 
-    // Support all navigation attributes used by Resona.
+    // Update navigation buttons.
 
     $$(
       "[data-navigate], [data-page-target], [data-page], .nav-button"
@@ -291,18 +412,36 @@
         element.dataset.page ||
         "";
 
-      element.classList.remove("active", "on");
+      element.classList.remove(
+        "active",
+        "on"
+      );
+
       element.removeAttribute("aria-current");
 
       if (buttonPage === target) {
-        element.classList.add("active", "on");
-        element.setAttribute("aria-current", "page");
+        element.classList.add(
+          "active",
+          "on"
+        );
+
+        element.setAttribute(
+          "aria-current",
+          "page"
+        );
       }
     });
 
     if (button && button instanceof Element) {
-      button.classList.add("active", "on");
-      button.setAttribute("aria-current", "page");
+      button.classList.add(
+        "active",
+        "on"
+      );
+
+      button.setAttribute(
+        "aria-current",
+        "page"
+      );
     }
 
     // Update browser navigation.
@@ -318,17 +457,25 @@
             newHash
           );
         }
+
       } catch (error) {
-        console.warn("[Resona] Navigation history warning:", error);
+        console.warn(
+          "[Resona] Navigation history warning:",
+          error
+        );
       }
     }
 
     renderCurrentPage();
 
-    window.scrollTo({
-      top: 0,
-      behavior: "auto"
-    });
+    try {
+      window.scrollTo({
+        top: 0,
+        behavior: "auto"
+      });
+    } catch (error) {
+      // Some embedded browsers may not support this.
+    }
 
     return true;
   }
@@ -363,6 +510,9 @@
         renderPlaylists();
         break;
 
+      case "settings":
+        break;
+
       default:
         break;
     }
@@ -373,11 +523,18 @@
      ========================================================= */
 
   function loadLibrary() {
-    const liked = readStorage("liked_tracks", []);
-    const history = readStorage("history", []);
+    const liked = readStorage(
+      "liked_tracks",
+      []
+    );
+
+    const history = readStorage(
+      "history",
+      []
+    );
 
     state.likedTracks = Array.isArray(liked)
-      ? liked
+      ? liked.map(String)
       : [];
 
     state.history = Array.isArray(history)
@@ -393,6 +550,8 @@
 
   function toggleLike(trackId) {
     const id = String(trackId);
+
+    if (!id) return false;
 
     if (isLiked(id)) {
       state.likedTracks =
@@ -423,7 +582,9 @@
   }
 
   function addHistory(track) {
-    if (!track || !track.id) return;
+    if (!track || !track.id) {
+      return;
+    }
 
     state.history = state.history.filter(
       function (item) {
@@ -440,13 +601,19 @@
 
     state.history = state.history.slice(0, 100);
 
-    writeStorage("history", state.history);
+    writeStorage(
+      "history",
+      state.history
+    );
   }
 
   function clearLiked() {
     state.likedTracks = [];
 
-    writeStorage("liked_tracks", []);
+    writeStorage(
+      "liked_tracks",
+      []
+    );
 
     renderLibrary();
 
@@ -456,7 +623,10 @@
   function clearHistory() {
     state.history = [];
 
-    writeStorage("history", []);
+    writeStorage(
+      "history",
+      []
+    );
 
     renderLibrary();
 
@@ -468,20 +638,32 @@
      ========================================================= */
 
   async function loadCatalogue() {
-    if (!api) {
-      console.warn("[Resona] API module unavailable.");
+    if (state.catalogueLoading) {
       return false;
     }
+
+    if (!api) {
+      console.warn(
+        "[Resona] API module unavailable."
+      );
+
+      return false;
+    }
+
+    state.catalogueLoading = true;
 
     try {
       let response = null;
 
       if (typeof api.getTracks === "function") {
         response = await api.getTracks();
+
       } else if (typeof api.request === "function") {
         response = await api.request("/tracks");
+
       } else if (typeof api.get === "function") {
         response = await api.get("/tracks");
+
       } else {
         console.warn(
           "[Resona] No supported catalogue API method found."
@@ -494,15 +676,34 @@
 
       if (Array.isArray(response)) {
         list = response;
-      } else if (response && Array.isArray(response.tracks)) {
+
+      } else if (
+        response &&
+        Array.isArray(response.tracks)
+      ) {
         list = response.tracks;
-      } else if (response && Array.isArray(response.data)) {
+
+      } else if (
+        response &&
+        Array.isArray(response.data)
+      ) {
         list = response.data;
+
+      } else if (
+        response &&
+        response.data &&
+        Array.isArray(response.data.tracks)
+      ) {
+        list = response.data.tracks;
       }
 
-      state.tracks = list
+      const normalized = list
         .map(normalizeTrack)
         .filter(Boolean);
+
+      state.tracks = normalized;
+
+      state.catalogueLoaded = true;
 
       console.info(
         "[Resona] Catalogue loaded:",
@@ -521,6 +722,9 @@
       toast("Could not load music catalogue.");
 
       return false;
+
+    } finally {
+      state.catalogueLoading = false;
     }
   }
 
@@ -528,78 +732,224 @@
      7. PLAYER INTEGRATION
      ========================================================= */
 
-  function playTrackById(trackId) {
-    if (!player || typeof player.playTrack !== "function") {
+  async function playTrackById(trackId) {
+    if (
+      !player ||
+      typeof player.playTrack !== "function"
+    ) {
       toast("Player is not available.");
-      return;
+      return false;
     }
 
     const track = getTrackById(trackId);
 
     if (!track) {
       toast("Track not found in catalogue.");
-      return;
+      return false;
     }
 
-    // The player receives a queue array, not an options object.
+    if (!track.audioUrl && !track.audio_url) {
+      toast("This track has no available audio stream.");
+      return false;
+    }
+
+    /*
+       PLAYER V3 QUEUE CONTRACT
+
+       Player v3 expects:
+       player.setQueue(tracks, startIndex)
+
+       It does not expect the queue array as the
+       second argument of playTrack().
+    */
 
     const queue = state.tracks.slice();
 
-    Promise.resolve(
-      player.playTrack(track, queue)
-    ).then(function (result) {
-      if (result !== false) {
-        addHistory(track);
-        updatePlayerUI();
+    const startIndex = queue.findIndex(function (item) {
+      return String(item.id) === String(track.id);
+    });
+
+    try {
+      // Set the complete queue first.
+
+      if (typeof player.setQueue === "function") {
+        await Promise.resolve(
+          player.setQueue(
+            queue,
+            Math.max(0, startIndex)
+          )
+        );
       }
-    }).catch(function (error) {
+
+      // Start the selected track without replacing the queue.
+
+      const result = await Promise.resolve(
+        player.playTrack(track, {
+          updateQueue: false
+        })
+      );
+
+      if (result === false) {
+        toast("Unable to start playback.");
+        return false;
+      }
+
+      addHistory(track);
+
+      updatePlayerUI();
+
+      return true;
+
+    } catch (error) {
       console.error(
         "[Resona] Playback error:",
         error
       );
 
       toast("Unable to start playback.");
-    });
+
+      return false;
+    }
   }
 
   function togglePlayback() {
     if (!player) return;
 
-    if (typeof player.toggle === "function") {
-      player.toggle();
-    } else if (typeof player.togglePlayback === "function") {
-      player.togglePlayback();
+    try {
+      if (typeof player.toggle === "function") {
+        return player.toggle();
+      }
+
+      if (typeof player.togglePlayback === "function") {
+        return player.togglePlayback();
+      }
+
+    } catch (error) {
+      console.error(
+        "[Resona] Playback toggle failed:",
+        error
+      );
     }
   }
 
   function playNext() {
     if (!player) return;
 
-    if (typeof player.next === "function") {
-      player.next();
-    } else if (typeof player.playNext === "function") {
-      player.playNext();
+    try {
+      if (typeof player.next === "function") {
+        return player.next();
+      }
+
+      if (typeof player.playNext === "function") {
+        return player.playNext();
+      }
+
+    } catch (error) {
+      console.error(
+        "[Resona] Next track failed:",
+        error
+      );
     }
   }
 
   function playPrevious() {
     if (!player) return;
 
-    if (typeof player.previous === "function") {
-      player.previous();
-    } else if (typeof player.playPrevious === "function") {
-      player.playPrevious();
+    try {
+      if (typeof player.previous === "function") {
+        return player.previous();
+      }
+
+      if (typeof player.playPrevious === "function") {
+        return player.playPrevious();
+      }
+
+    } catch (error) {
+      console.error(
+        "[Resona] Previous track failed:",
+        error
+      );
     }
   }
 
-  function updatePlayerUI() {
-    if (!player || typeof player.getState !== "function") {
+  function toggleShuffle() {
+    if (!player || typeof player.setShuffle !== "function") {
+      toast("Shuffle is not available.");
       return;
     }
 
-    const playerState = player.getState() || {};
+    const currentState = getPlayerState();
+
+    const nextValue = !Boolean(currentState.shuffle);
+
+    Promise.resolve(
+      player.setShuffle(nextValue)
+    ).catch(function (error) {
+      console.error(
+        "[Resona] Shuffle update failed:",
+        error
+      );
+
+      toast("Could not change shuffle mode.");
+    });
+  }
+
+  function cycleRepeat() {
+    if (!player || typeof player.setRepeat !== "function") {
+      toast("Repeat is not available.");
+      return;
+    }
+
+    const currentState = getPlayerState();
+
+    const currentMode = String(
+      currentState.repeat || "off"
+    ).toLowerCase();
+
+    const currentIndex = REPEAT_MODES.indexOf(
+      currentMode
+    );
+
+    const nextIndex =
+      (currentIndex + 1) % REPEAT_MODES.length;
+
+    const nextMode = REPEAT_MODES[nextIndex];
+
+    Promise.resolve(
+      player.setRepeat(nextMode)
+    ).then(function () {
+      const labels = {
+        off: "Repeat off",
+        all: "Repeat all",
+        one: "Repeat one"
+      };
+
+      toast(labels[nextMode]);
+
+      updatePlayerUI();
+
+    }).catch(function (error) {
+      console.error(
+        "[Resona] Repeat update failed:",
+        error
+      );
+
+      toast("Could not change repeat mode.");
+    });
+  }
+
+  /* =========================================================
+     8. PLAYER UI
+     ========================================================= */
+
+  function updatePlayerUI() {
+    const playerState = getPlayerState();
+
     const track = playerState.currentTrack || null;
-    const playing = Boolean(playerState.playing);
+
+    const playing = Boolean(
+      playerState.playing
+    );
 
     function setText(selector, value) {
       const element = $(selector);
@@ -629,23 +979,40 @@
       track ? track.artist : "Choose a track to begin"
     );
 
-    // Update artwork.
+    // Artwork.
 
-    const artwork =
-      track && (track.artwork || track.cover_url);
+    const artwork = track
+      ? (
+          track.artwork ||
+          track.artwork_url ||
+          track.album_artwork_url ||
+          track.cover_url ||
+          track.cover_art_url ||
+          track.image_url ||
+          ""
+        )
+      : "";
 
     const miniCover = $("#mini-player-cover");
     const nowPlayingCover = $("#now-playing-cover");
 
-    if (miniCover && artwork) {
-      miniCover.src = artwork;
+    if (miniCover) {
+      if (artwork) {
+        miniCover.src = artwork;
+      } else {
+        miniCover.removeAttribute("src");
+      }
     }
 
-    if (nowPlayingCover && artwork) {
-      nowPlayingCover.src = artwork;
+    if (nowPlayingCover) {
+      if (artwork) {
+        nowPlayingCover.src = artwork;
+      } else {
+        nowPlayingCover.removeAttribute("src");
+      }
     }
 
-    // Update play/pause buttons.
+    // Play/pause buttons.
 
     const label = playing ? "❚❚" : "▶";
 
@@ -665,25 +1032,36 @@
       );
     });
 
-    // Update player visibility.
+    // Mini-player visibility.
 
     const miniPlayer = $("#mini-player");
 
-    if (miniPlayer && track) {
-      miniPlayer.hidden = false;
-      miniPlayer.removeAttribute("hidden");
+    if (miniPlayer) {
+      miniPlayer.hidden = !track;
     }
 
-    // Update progress.
+    // Progress.
 
-    const duration = Number(playerState.duration || 0);
-    const currentTime = Number(playerState.currentTime || 0);
+    const duration = Number(
+      playerState.duration || 0
+    );
+
+    const currentTime = Number(
+      playerState.currentTime || 0
+    );
 
     const progressFill = $("#player-progress-fill");
 
-    if (progressFill && duration > 0) {
+    if (progressFill) {
+      const percentage = duration > 0
+        ? Math.min(
+            100,
+            (currentTime / duration) * 100
+          )
+        : 0;
+
       progressFill.style.width =
-        Math.min(100, (currentTime / duration) * 100) + "%";
+        percentage + "%";
     }
 
     const currentTimeElement = $("#player-current-time");
@@ -698,18 +1076,35 @@
       durationElement.textContent =
         formatTime(duration);
     }
-  }
 
-  function formatTime(seconds) {
-    const value = Math.max(
-      0,
-      Math.floor(Number(seconds) || 0)
+    // Shuffle and repeat button states.
+
+    const shuffleButton = $(
+      '[data-resona-action="shuffle"]'
     );
 
-    const minutes = Math.floor(value / 60);
-    const remaining = value % 60;
+    if (shuffleButton) {
+      shuffleButton.setAttribute(
+        "aria-pressed",
+        String(Boolean(playerState.shuffle))
+      );
+    }
 
-    return minutes + ":" + String(remaining).padStart(2, "0");
+    const repeatButton = $(
+      '[data-resona-action="repeat"]'
+    );
+
+    if (repeatButton) {
+      repeatButton.setAttribute(
+        "data-repeat-mode",
+        String(playerState.repeat || "off")
+      );
+
+      repeatButton.setAttribute(
+        "aria-label",
+        "Repeat: " + String(playerState.repeat || "off")
+      );
+    }
   }
 
   function bindPlayerEvents() {
@@ -717,15 +1112,23 @@
       return;
     }
 
-    [
+    const events = [
       "resona:play",
       "resona:pause",
       "resona:track-change",
       "resona:player-state-change",
-      "resona:time-update"
-    ].forEach(function (eventName) {
+      "resona:time-update",
+      "resona:ended",
+      "resona:queue-change"
+    ];
+
+    events.forEach(function (eventName) {
       try {
-        player.on(eventName, updatePlayerUI);
+        player.on(
+          eventName,
+          updatePlayerUI
+        );
+
       } catch (error) {
         console.warn(
           "[Resona] Player event binding warning:",
@@ -737,17 +1140,21 @@
   }
 
   /* =========================================================
-     8. TRACK RENDERING
+     9. TRACK RENDERING
      ========================================================= */
 
   function trackRow(track) {
     const liked = isLiked(track.id);
 
     const artwork = track.artwork
-      ? '<img class="track-artwork" src="' +
-        escapeHtml(track.artwork) +
-        '" alt="" loading="lazy">'
-      : '<span class="track-artwork-placeholder">♫</span>';
+      ? (
+          '<img class="track-artwork" src="' +
+          escapeHtml(track.artwork) +
+          '" alt="" loading="lazy">'
+        )
+      : (
+          '<span class="track-artwork-placeholder">♫</span>'
+        );
 
     return (
       '<article class="row resona-track-row">' +
@@ -759,6 +1166,7 @@
           artwork +
 
           '<span class="track-text">' +
+
             '<span class="tt">' +
               escapeHtml(track.title) +
             '</span>' +
@@ -766,6 +1174,7 @@
             '<span class="tag">' +
               escapeHtml(track.artist) +
             '</span>' +
+
           '</span>' +
 
         '</button>' +
@@ -773,7 +1182,10 @@
         '<button type="button" class="icon-button" ' +
           'data-action="like" ' +
           'data-track-id="' + escapeHtml(track.id) + '" ' +
-          'aria-pressed="' + liked + '">' +
+          'aria-pressed="' + String(liked) + '" ' +
+          'aria-label="' +
+            (liked ? "Remove from liked songs" : "Add to liked songs") +
+          '">' +
 
           (liked ? "♥" : "♡") +
 
@@ -781,7 +1193,8 @@
 
         '<button type="button" class="icon-button" ' +
           'data-action="play" ' +
-          'data-track-id="' + escapeHtml(track.id) + '">' +
+          'data-track-id="' + escapeHtml(track.id) + '" ' +
+          'aria-label="Play ' + escapeHtml(track.title) + '">' +
 
           "▶" +
 
@@ -796,11 +1209,16 @@
 
     if (!container) return;
 
-    if (!tracks.length) {
+    if (!Array.isArray(tracks) || !tracks.length) {
       container.innerHTML =
         '<div class="empty-state">' +
+
           '<div class="empty-icon">♫</div>' +
-          '<p>' + escapeHtml(emptyMessage) + '</p>' +
+
+          '<p>' +
+            escapeHtml(emptyMessage) +
+          '</p>' +
+
         '</div>';
 
       return;
@@ -812,7 +1230,7 @@
   }
 
   /* =========================================================
-     9. PAGE RENDERING
+     10. PAGE RENDERING
      ========================================================= */
 
   function renderHome() {
@@ -873,6 +1291,15 @@
       "Your listening history is empty."
     );
 
+    /*
+       Downloads are managed by ResonaLibrary.
+
+       We deliberately do not pretend that the app's
+       separate localStorage history is the download store.
+       The download UI will be connected in the Library
+       integration stage.
+    */
+
     renderTrackList(
       "#saved-tracks",
       [],
@@ -889,9 +1316,9 @@
   }
 
   function renderSearch() {
-    const query = String(state.searchQuery || "")
-      .trim()
-      .toLowerCase();
+    const query = String(
+      state.searchQuery || ""
+    ).trim().toLowerCase();
 
     const results = !query
       ? []
@@ -942,11 +1369,21 @@
       .map(function (entry) {
         return (
           '<article class="row">' +
+
             '<button type="button" data-action="artist-search" ' +
               'data-artist="' + escapeHtml(entry[0]) + '">' +
-              '<strong>' + escapeHtml(entry[0]) + '</strong>' +
-              '<span>' + entry[1].length + ' tracks</span>' +
+
+              '<strong>' +
+                escapeHtml(entry[0]) +
+              '</strong>' +
+
+              '<span>' +
+                entry[1].length +
+                ' tracks' +
+              '</span>' +
+
             '</button>' +
+
           '</article>'
         );
       })
@@ -981,11 +1418,21 @@
       .map(function (entry) {
         return (
           '<article class="row">' +
+
             '<button type="button" data-action="album-search" ' +
               'data-album="' + escapeHtml(entry[0]) + '">' +
-              '<strong>' + escapeHtml(entry[0]) + '</strong>' +
-              '<span>' + entry[1].length + ' tracks</span>' +
+
+              '<strong>' +
+                escapeHtml(entry[0]) +
+              '</strong>' +
+
+              '<span>' +
+                entry[1].length +
+                ' tracks' +
+              '</span>' +
+
             '</button>' +
+
           '</article>'
         );
       })
@@ -997,7 +1444,16 @@
 
     if (!container) return;
 
-    const playlists = readStorage("playlists", []);
+    /*
+       Playlist rendering remains compatible with the
+       existing app storage while we prepare the single
+       Library storage integration.
+    */
+
+    const playlists = readStorage(
+      "playlists",
+      []
+    );
 
     if (!Array.isArray(playlists) || !playlists.length) {
       container.innerHTML =
@@ -1012,10 +1468,16 @@
       .map(function (playlist, index) {
         return (
           '<article class="row">' +
+
             '<button type="button" data-action="open-playlist" ' +
               'data-playlist-index="' + index + '">' +
-              escapeHtml(playlist.name || "Untitled playlist") +
+
+              escapeHtml(
+                playlist.name || "Untitled playlist"
+              ) +
+
             '</button>' +
+
           '</article>'
         );
       })
@@ -1023,16 +1485,76 @@
   }
 
   /* =========================================================
-     10. EVENT HANDLING
+     11. SEARCH
      ========================================================= */
 
-  function bindEvents() {
-    // Main navigation and track actions.
+  function renderExploreSearch() {
+    const input = $("#explore-search-input");
 
+    if (!input) return;
+
+    const query = input.value
+      .trim()
+      .toLowerCase();
+
+    const results = !query
+      ? state.tracks
+      : state.tracks.filter(function (track) {
+          return (
+            track.title.toLowerCase().includes(query) ||
+            track.artist.toLowerCase().includes(query) ||
+            track.album.toLowerCase().includes(query) ||
+            track.genre.toLowerCase().includes(query) ||
+            track.country.toLowerCase().includes(query)
+          );
+        });
+
+    renderTrackList(
+      "#explore-tracks",
+      results,
+      "No matching music found."
+    );
+  }
+
+  function searchArtist(name) {
+    state.searchQuery = String(name || "");
+
+    showPage("search");
+
+    const input = $("#search-input");
+
+    if (input) {
+      input.value = state.searchQuery;
+    }
+
+    renderSearch();
+  }
+
+  function searchAlbum(name) {
+    state.searchQuery = String(name || "");
+
+    showPage("search");
+
+    const input = $("#search-input");
+
+    if (input) {
+      input.value = state.searchQuery;
+    }
+
+    renderSearch();
+  }
+
+  /* =========================================================
+     12. EVENT HANDLING
+     ========================================================= */
+
+  function bindNavigationAndTrackEvents() {
     document.addEventListener("click", function (event) {
       const target = event.target;
 
       if (!(target instanceof Element)) return;
+
+      // Navigation.
 
       const pageButton = target.closest(
         "[data-navigate], [data-page-target], [data-page]"
@@ -1047,21 +1569,34 @@
 
         if (page && VALID_PAGES.has(page)) {
           event.preventDefault();
-          showPage(page, pageButton);
+
+          showPage(
+            page,
+            pageButton
+          );
+
           return;
         }
       }
 
-      const actionButton = target.closest("[data-action]");
+      // Track actions.
+
+      const actionButton = target.closest(
+        "[data-action]"
+      );
 
       if (!actionButton) return;
 
       const action = actionButton.dataset.action;
-      const trackId = actionButton.dataset.trackId;
+
+      const trackId =
+        actionButton.dataset.trackId;
 
       if (action === "play" && trackId) {
         event.preventDefault();
+
         playTrackById(trackId);
+
         return;
       }
 
@@ -1078,18 +1613,9 @@
       if (action === "artist-search") {
         event.preventDefault();
 
-        state.searchQuery =
-          actionButton.dataset.artist || "";
-
-        showPage("search");
-
-        const input = $("#search-input");
-
-        if (input) {
-          input.value = state.searchQuery;
-        }
-
-        renderSearch();
+        searchArtist(
+          actionButton.dataset.artist
+        );
 
         return;
       }
@@ -1097,23 +1623,16 @@
       if (action === "album-search") {
         event.preventDefault();
 
-        state.searchQuery =
-          actionButton.dataset.album || "";
+        searchAlbum(
+          actionButton.dataset.album
+        );
 
-        showPage("search");
-
-        const input = $("#search-input");
-
-        if (input) {
-          input.value = state.searchQuery;
-        }
-
-        renderSearch();
+        return;
       }
     });
+  }
 
-    // Search fields.
-
+  function bindSearchEvents() {
     [
       "#search-input",
       "#explore-search-input"
@@ -1127,14 +1646,15 @@
 
         if (selector === "#search-input") {
           renderSearch();
+
         } else {
           renderExploreSearch();
         }
       });
     });
+  }
 
-    // Player controls.
-
+  function bindPlayerControlEvents() {
     document.addEventListener("click", function (event) {
       const target = event.target;
 
@@ -1158,7 +1678,10 @@
       ) {
         event.preventDefault();
         event.stopPropagation();
+
         togglePlayback();
+
+        return;
       }
 
       if (
@@ -1166,7 +1689,10 @@
         id === "player-next"
       ) {
         event.preventDefault();
+
         playNext();
+
+        return;
       }
 
       if (
@@ -1174,7 +1700,10 @@
         id === "player-previous"
       ) {
         event.preventDefault();
+
         playPrevious();
+
+        return;
       }
 
       if (id === "now-playing-close") {
@@ -1186,6 +1715,8 @@
           overlay.hidden = true;
           overlay.classList.remove("open");
         }
+
+        return;
       }
 
       if (id === "mini-player-open") {
@@ -1197,6 +1728,8 @@
           overlay.hidden = false;
           overlay.classList.add("open");
         }
+
+        return;
       }
 
       if (id === "player-progress-track") {
@@ -1206,6 +1739,8 @@
 
         const rect = control.getBoundingClientRect();
 
+        if (!rect.width) return;
+
         const ratio = Math.max(
           0,
           Math.min(
@@ -1214,80 +1749,79 @@
           )
         );
 
-        const playerState = player.getState
-          ? player.getState()
-          : {};
+        const playerState = getPlayerState();
 
         const duration = Number(
           playerState.duration || 0
         );
 
         if (duration > 0) {
-          player.seek(ratio * duration);
+          player.seek(
+            ratio * duration
+          );
         }
       }
     });
+  }
 
-    // Other existing Resona actions.
-
+  function bindResonaActionEvents() {
     document.addEventListener("click", function (event) {
       const target = event.target;
 
       if (!(target instanceof Element)) return;
 
-      const action = target.closest("[data-resona-action]");
+      const action = target.closest(
+        "[data-resona-action]"
+      );
 
       if (!action) return;
 
       switch (action.dataset.resonaAction) {
         case "clear-liked":
           event.preventDefault();
+
           clearLiked();
+
           break;
 
         case "clear-history":
           event.preventDefault();
+
           clearHistory();
+
           break;
 
         case "refresh":
           event.preventDefault();
-          loadCatalogue().then(function () {
-            renderCurrentPage();
-            toast("Catalogue refreshed.");
+
+          loadCatalogue().then(function (success) {
+            if (success) {
+              renderCurrentPage();
+
+              toast("Catalogue refreshed.");
+            }
           });
+
           break;
 
         case "shuffle":
           event.preventDefault();
 
-          if (bridge && typeof bridge.setShuffle === "function") {
-            const ps = player && player.getState
-              ? player.getState()
-              : {};
-
-            bridge.setShuffle(!ps.shuffle);
-          }
+          toggleShuffle();
 
           break;
 
         case "repeat":
           event.preventDefault();
 
-          if (bridge && typeof bridge.setRepeat === "function") {
-            const ps = player && player.getState
-              ? player.getState()
-              : {};
-
-            bridge.setRepeat(!ps.repeat);
-          }
+          cycleRepeat();
 
           break;
       }
     });
+  }
 
-    // Browser back and forward navigation.
-
+  function bindBrowserNavigation() {
     window.addEventListener("popstate", function () {
       const page = getPageFromHash();
 
@@ -1295,6 +1829,7 @@
         showPage(page, null, {
           fromHistory: true
         });
+
       } else {
         showPage("home", null, {
           fromHistory: true
@@ -1316,39 +1851,30 @@
     });
   }
 
-  function renderExploreSearch() {
-    const input = $("#explore-search-input");
+  function bindEvents() {
+    bindNavigationAndTrackEvents();
 
-    if (!input) return;
+    bindSearchEvents();
 
-    const query = input.value.trim().toLowerCase();
+    bindPlayerControlEvents();
 
-    const results = !query
-      ? state.tracks
-      : state.tracks.filter(function (track) {
-          return (
-            track.title.toLowerCase().includes(query) ||
-            track.artist.toLowerCase().includes(query) ||
-            track.album.toLowerCase().includes(query) ||
-            track.genre.toLowerCase().includes(query)
-          );
-        });
+    bindResonaActionEvents();
 
-    renderTrackList(
-      "#explore-tracks",
-      results,
-      "No matching music found."
-    );
+    bindBrowserNavigation();
   }
 
   /* =========================================================
-     11. INITIALIZATION
+     13. INITIALIZATION
      ========================================================= */
 
   async function init() {
     if (state.initialized) return;
 
     state.initialized = true;
+
+    console.info(
+      "[Resona App] Initializing..."
+    );
 
     loadLibrary();
 
@@ -1358,7 +1884,10 @@
 
     if (player && typeof player.init === "function") {
       try {
-        await Promise.resolve(player.init());
+        await Promise.resolve(
+          player.init()
+        );
+
       } catch (error) {
         console.warn(
           "[Resona] Player initialization warning:",
@@ -1369,10 +1898,18 @@
 
     bindPlayerEvents();
 
+    // Load catalogue.
+
     await loadCatalogue();
 
+    // Restore the last valid page.
+
     const hashPage = getPageFromHash();
-    const savedPage = readStorage("last_page", "home");
+
+    const savedPage = readStorage(
+      "last_page",
+      "home"
+    );
 
     const startPage = VALID_PAGES.has(hashPage)
       ? hashPage
@@ -1380,9 +1917,13 @@
         ? savedPage
         : "home";
 
-    showPage(startPage, null, {
-      fromHistory: true
-    });
+    showPage(
+      startPage,
+      null,
+      {
+        fromHistory: true
+      }
+    );
 
     updatePlayerUI();
 
@@ -1401,40 +1942,69 @@
         "[Resona App] ResonaPlayer unavailable."
       );
     }
+
+    if (bridge) {
+      console.info(
+        "[Resona App] Shell bridge detected."
+      );
+    }
   }
 
   /* =========================================================
-     12. PUBLIC APPLICATION API
+     14. PUBLIC APPLICATION API
      ========================================================= */
 
   window.ResonaApp = {
     init: init,
+
     showPage: showPage,
+
     playTrackById: playTrackById,
+
     toggleLike: toggleLike,
+
     loadCatalogue: loadCatalogue,
+
+    renderCurrentPage: renderCurrentPage,
+
+    updatePlayerUI: updatePlayerUI,
+
+    toggleShuffle: toggleShuffle,
+
+    cycleRepeat: cycleRepeat,
 
     getState: function () {
       return Object.assign({}, state, {
         tracks: state.tracks.slice(),
+
         likedTracks: state.likedTracks.slice(),
+
         history: state.history.slice()
       });
     },
 
     getTracks: function () {
       return state.tracks.slice();
-    }
+    },
+
+    getTrackById: getTrackById
   };
 
-  // Legacy compatibility helpers.
+  /* =========================================================
+     15. LEGACY COMPATIBILITY
+     ========================================================= */
 
   window.showPage = showPage;
+
   window.togglePlay = togglePlayback;
+
   window.nextSong = playNext;
+
   window.prevSong = playPrevious;
 
-  // Auto-start.
+  /* =========================================================
+     16. AUTO START
+     ========================================================= */
 
   if (document.readyState === "loading") {
     document.addEventListener(
@@ -1442,6 +2012,7 @@
       init,
       { once: true }
     );
+
   } else {
     init();
   }
